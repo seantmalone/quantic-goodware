@@ -45,6 +45,7 @@ GET_RESULT_DEFAULT_LIMIT = 20
 GET_RESULT_MAX_LIMIT = 50
 GET_RESULT_MAX_BYTES = 6000
 SCORE_DECIMALS = 6
+INFER_CHUNK_ROWS = 500
 
 EXAMPLE_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 FILE_REF_RE = re.compile(r"^file:(?P<file_id>[^#\s]+)#(?P<row>\d{1,7})$")
@@ -63,11 +64,21 @@ class ToolError(Exception):
 
 
 def _infer(model: PredictiveModel, features: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
-    """Scores and classes from the model; both are the model's own output."""
+    """Scores and classes from the model; both are the model's own output.
+
+    Rows are scored in chunks of ``INFER_CHUNK_ROWS`` so the pipeline's TF-IDF matrices and
+    token lists stay small; every step of the model works row by row, so the output is the
+    same as one call over all rows.
+    """
     if len(features) == 0:
         return np.array([], dtype=float), np.array([], dtype=int)
-    scores = np.asarray(model.predict_proba(features), dtype=float).reshape(-1)
-    classes = np.asarray(model.predict(features)).astype(int).reshape(-1)
+    score_parts, class_parts = [], []
+    for start in range(0, len(features), INFER_CHUNK_ROWS):
+        chunk = features.iloc[start : start + INFER_CHUNK_ROWS]
+        score_parts.append(np.asarray(model.predict_proba(chunk), dtype=float).reshape(-1))
+        class_parts.append(np.asarray(model.predict(chunk)).astype(int).reshape(-1))
+    scores = np.concatenate(score_parts)
+    classes = np.concatenate(class_parts)
     if len(scores) != len(features) or len(classes) != len(features):
         raise RuntimeError("model returned the wrong number of predictions")
     if not np.all(np.isfinite(scores)) or not set(classes.tolist()) <= set(CLASS_NAMES):

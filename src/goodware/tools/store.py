@@ -39,6 +39,8 @@ from goodware.data.validation import (
     read_csv_bytes,
 )
 
+from .memory import heavy_call
+
 SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 FILE_ID_RE = re.compile(r"^f_[0-9a-f]{12}$")
 RESULT_ID_RE = re.compile(r"^r_[0-9a-f]{12}$")
@@ -156,25 +158,29 @@ class SessionStore:
         Row-level problems are not checked here; each tool reports them per row.
         Raises UploadRejected with a code from ``goodware.data.validation``.
         """
-        try:
-            raw = read_csv_bytes(data, max_bytes=self.max_upload_bytes)
-            check_columns(raw, require_label=False)
-        except FileValidationError as exc:
-            raise UploadRejected(exc.issue.code, exc.issue.message) from None
-        if len(raw) == 0:
+        with heavy_call():
+            try:
+                raw = read_csv_bytes(data, max_bytes=self.max_upload_bytes)
+                check_columns(raw, require_label=False)
+            except FileValidationError as exc:
+                raise UploadRejected(exc.issue.code, exc.issue.message) from None
+            # Only the shape is kept: the parsed frame is dropped inside the heavy section.
+            n_rows, has_label = len(raw), LABEL in raw.columns
+            del raw
+        if n_rows == 0:
             raise UploadRejected("empty_file", "The file has a header but no rows.")
-        if len(raw) > self.max_upload_rows:
+        if n_rows > self.max_upload_rows:
             raise UploadRejected(
                 "too_many_rows",
-                f"The file has {len(raw):,} data rows; the limit is {self.max_upload_rows:,}.",
+                f"The file has {n_rows:,} data rows; the limit is {self.max_upload_rows:,}.",
             )
         folder = self.session_dir(session_id) / "uploads"
         file_id = "f_" + secrets.token_hex(6)
         info = UploadInfo(
             file_id=file_id,
             filename=safe_filename(filename),
-            rows=len(raw),
-            has_label=LABEL in raw.columns,
+            rows=n_rows,
+            has_label=has_label,
             size_bytes=len(data),
             uploaded_at=time.time(),
         )

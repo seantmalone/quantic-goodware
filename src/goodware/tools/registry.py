@@ -24,6 +24,7 @@ from typing import Any
 from goodware.data.schema import CLASS_NAMES, INPUT_COLUMNS
 
 from . import functions as fn
+from .memory import heavy_call
 from .metrics import OUTCOME_NAMES
 from .model_api import PredictiveModel
 from .store import SessionStore, StoreError
@@ -316,7 +317,10 @@ class ToolDispatcher:
         if problems:
             return _error("invalid_arguments", "; ".join(problems[:5]))
         try:
-            payload = self._functions[name](self.model, self.store, session_id, args)
+            # One tool call at a time per process: a near-limit file parse plus inference
+            # peaks at ~100 MB, so concurrent calls must not stack (see tools/memory.py).
+            with heavy_call():
+                payload = self._functions[name](self.model, self.store, session_id, args)
         except fn.ToolError as exc:
             return _error(exc.code, exc.message)
         except StoreError as exc:

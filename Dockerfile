@@ -1,4 +1,6 @@
 # Production image for the goodware web app (Render free tier: 512 MB RAM, ephemeral disk).
+# MALLOC_ARENA_MAX=2: glibc otherwise gives each gunicorn thread its own heap arena, and each
+# arena keeps the high-water mark of the largest upload it once parsed (src/goodware/tools/memory.py).
 #
 #   docker build -t goodware .                   # default target: the real production model
 #   docker build --target fake -t goodware:fake . # FakeModel, for checking the container
@@ -18,7 +20,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOME=/home/app \
     DATA_DIR=/tmp/goodware \
     TRUST_PROXY_HOPS=1 \
-    PORT=8000
+    PORT=8000 \
+    MALLOC_ARENA_MAX=2
 
 # libgomp1: OpenMP runtime needed by the gradient-boosting libraries (LightGBM, XGBoost).
 RUN apt-get update \

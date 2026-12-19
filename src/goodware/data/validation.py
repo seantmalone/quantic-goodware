@@ -87,7 +87,7 @@ class ValidatedFile:
 
     def sha1(self, position: int) -> str:
         if GROUP_KEY in self.raw.columns:
-            return display_identifier(self.raw.iloc[position][GROUP_KEY])
+            return display_identifier(self.raw[GROUP_KEY].iat[position])
         return ""
 
 
@@ -119,18 +119,21 @@ def read_csv_bytes(data: bytes, *, max_bytes: int = DEFAULT_MAX_BYTES) -> pd.Dat
     if not data.strip():
         raise FileValidationError(FileIssue("empty_file", "The file is empty."))
     try:
-        text = data.decode("utf-8-sig")
+        data.decode("utf-8")  # check only; the decoded copy is not kept
     except UnicodeDecodeError:
         raise FileValidationError(
             FileIssue("not_csv", "The file is not UTF-8 text, so it cannot be read as a CSV.")
         ) from None
-    if "\x00" in text:
+    if b"\x00" in data:
         raise FileValidationError(
             FileIssue("not_csv", "The file contains binary data and is not a CSV.")
         )
+    # Parse from the bytes through a decoding reader: an io.StringIO of the whole text
+    # can store it at up to 4 bytes per character (80 MB for a 20 MB upload). newline="\n"
+    # splits and translates lines exactly as io.StringIO's default did.
     try:
         raw = pd.read_csv(
-            io.StringIO(text),
+            io.TextIOWrapper(io.BytesIO(data), encoding="utf-8-sig", newline="\n"),
             dtype=str,
             keep_default_na=False,
             na_filter=False,
