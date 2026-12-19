@@ -27,7 +27,7 @@ This spec is deliberately short. The first mosaic spec was over-engineered and h
 | Delegation | Fable orchestrates, evaluates and decides; Opus implements; Sonnet/Haiku run routine jobs |
 | Process | Lean: this spec, nine phases, one review per phase, one grading pass with one fix round |
 
-Assumed unless Sean objects: commits go straight to `main`; I may set GitHub secrets, create the Render service and deploy without asking each time; a keep-alive ping runs every 10 minutes so graders do not hit a cold start.
+Confirmed by Sean on 2026-12-18: commits go straight to `main`; I may set GitHub secrets, create the Render service and deploy without asking each time; the app is kept warm so graders do not hit a cold start. GitHub Actions is to be used sparingly because it is not free on a private repo (see section 8).
 
 ## 3. Dataset facts (measured 2026-12-18)
 
@@ -106,9 +106,17 @@ Rules:
 
 - Docker image on `python:3.12-slim` with the runtime requirements only (no PyTorch unless the MLP is selected).
 - `render.yaml` with `autoDeploy: false`; the service is created through the Render API.
-- One workflow, `ci.yml`: `lint` (ruff, gitleaks) → `test` (pytest with a coverage floor) → `docker` (build, start, `/health`) → `deploy` (pushes to `main` only, `needs` all three, triggers the deploy through the Render API and waits until `/health` reports the commit) → `smoke` (calls `/health` and one gated route, and reports the outcome in the run summary). Pull requests run the first three jobs.
+- One workflow, `ci.yml`: `lint` (ruff, gitleaks) → `test` (pytest with a coverage floor) → `docker` (build, start, `/health`) → `deploy` (pushes to `main` only, `needs` all three, triggers the deploy through the Render API and waits until `/health` reports the commit) → `smoke` (calls `/health` and one gated route, and reports the outcome in the run summary). Pull requests run the first three jobs when one is opened; none is planned.
 - Gate evidence: one deliberately failing commit on `main`, showing `deploy` skipped, then its revert. The run link and a screenshot go in `docs/evidence/`.
-- `keepalive.yml` pings `/health` every 10 minutes.
+- Keep-alive is an in-process self-ping of the public `/health` URL, switched by an environment variable. There is no scheduled workflow: a 10-minute cron would be about 4,300 billed runs a month.
+
+**Keeping Actions usage low.** The repo is private, so Actions minutes are metered.
+- `make ci` runs the same lint, tests and Docker check locally. A commit is pushed only after it passes there; CI is the gate, not the place to debug.
+- Work is pushed once per phase, not per commit.
+- The workflow triggers on pushes to `main` only, cancels superseded runs, caches dependencies, and ignores documentation-only changes.
+- The `docker` and `deploy` jobs run only when application code, dependencies, the model artifact or deployment files changed.
+- There is no browser-test job and no scheduled workflow.
+- The gate evidence costs exactly two extra runs: the failing commit and its revert.
 
 ## 9. Tests
 
