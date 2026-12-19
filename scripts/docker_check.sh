@@ -53,5 +53,5 @@ fi
 
 sleep 3  # let start-up settle before reading memory
 size=$(docker image inspect -f '{{.Size}}' "$IMAGE")
-echo "image $IMAGE: $((size / 1024 / 1024)) MB uncompressed"
+echo "image $IMAGE: $((size / 1024 / 1024)) MB (size reported by docker image inspect)"
 docker stats --no-stream --format "container memory after start-up: {{.MemUsage}}" "$name"
