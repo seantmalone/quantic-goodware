@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-19T07:14:26-08:00",
-  "git_commit": "9c570689b9e3149d8ae72a6f8364a1f169e2eab1",
+  "generated": "2026-12-19T10:23:44-08:00",
+  "git_commit": "e1bfacc435e3e317a0a08dd749a31c8924c11d24",
   "git_dirty": false,
   "protocol": {
     "data": {
@@ -25,13 +25,14 @@
     "budgets": {
       "logistic_regression": 30,
       "decision_tree": 40,
-      "random_forest": 24,
+      "random_forest": 36,
       "mlp": 40,
       "xgboost": 20,
       "lightgbm": 40,
       "catboost": 10
     },
     "budget_note": "Final budgets (configurations per model): Logistic Regression 30, Decision Tree 40, Random Forest 24, PyTorch MLP 40 (full grid), XGBoost 20, LightGBM 40, CatBoost 10. Timed single fits on one training fold (see single_fit_timings_s) set them: with early stopping, XGBoost takes ~200-600 s and CatBoost ~550 s per fit single-threaded on 2.6k sparse columns, Random Forest up to ~700 s (600 trees, max_features 0.1), against ~35-60 s for LightGBM; the budgets keep the whole run to roughly five hours with 10 parallel single-threaded fits. The boosters use early stopping on an inner 10% split of each training fold (patience 50; at most 3,000 trees for LightGBM, 2,000 for XGBoost and CatBoost) instead of searching the number of trees; the MLP stops on its own inner split (patience 5, at most 60 epochs).",
+    "random_forest_extension": "Random Forest's selected max_features (0.1) sat on the edge of its space, so the search was extended with 12 more configurations (sampler seed 43) over max_features [0.05, 0.1, 0.15, 0.2, 0.3], other ranges unchanged, on the same folds. The reported Random Forest row is the best of all configurations by mean CV AUC. Done at the orchestrator's request after the first checkpoint, before any hold-out data was read.",
     "superseded_first_run": {
       "note": "first run under a two-hour limit; stopped and rerun with larger budgets before any hold-out data was read (pairs are mean, SD)",
       "results": {
@@ -473,16 +474,16 @@
       "model": "random_forest",
       "display": "Random Forest",
       "group": "baseline",
-      "configurations_tried": 24,
-      "auc_mean": 0.9964515467567117,
-      "auc_sd": 0.0014366314976909807,
-      "accuracy_mean": 0.9692604092401377,
-      "accuracy_sd": 0.012620688343242425,
-      "fit_time_full_dev_s": 406.03,
-      "latency_ms_per_1000_rows": 160.1,
-      "serialized_bytes": 11410944,
-      "peak_rss_mb": 311.4,
-      "search_wall_clock_s": 3822.3
+      "configurations_tried": 36,
+      "auc_mean": 0.9965831415008507,
+      "auc_sd": 0.0014071112487565305,
+      "accuracy_mean": 0.9703814172190608,
+      "accuracy_sd": 0.01202247191181809,
+      "fit_time_full_dev_s": 1010.16,
+      "latency_ms_per_1000_rows": 174.2,
+      "serialized_bytes": 11048144,
+      "peak_rss_mb": 307.1,
+      "search_wall_clock_s": 13761.3
     },
     {
       "model": "catboost",
@@ -2007,8 +2008,8 @@
       "feature_set": "numeric_text",
       "search": {
         "strategy": "randomised",
-        "configurations_tried": 24,
-        "budget": 24,
+        "configurations_tried": 36,
+        "budget": 36,
         "space": {
           "n_estimators": "randint(100, 501)",
           "max_depth": "choice [None, 20, 40]",
@@ -2026,7 +2027,32 @@
         "selection": "highest mean CV AUC (refit='auc')",
         "parallel_workers": 10,
         "threads_per_fit": 1,
-        "wall_clock_s": 3817.3
+        "wall_clock_s": 3817.3,
+        "extension": {
+          "note": "Random Forest's selected max_features (0.1) sat on the edge of its space, so the search was extended with 12 more configurations (sampler seed 43) over max_features [0.05, 0.1, 0.15, 0.2, 0.3], other ranges unchanged, on the same folds. The reported Random Forest row is the best of all configurations by mean CV AUC. Done at the orchestrator's request after the first checkpoint, before any hold-out data was read.",
+          "space": {
+            "n_estimators": "randint(100, 501)",
+            "max_depth": "choice [None, 20, 40]",
+            "max_features": "choice [0.05, 0.1, 0.15, 0.2, 0.3]",
+            "min_samples_leaf": "randint(1, 6)",
+            "class_weight": "choice [None, 'balanced_subsample']"
+          },
+          "seed": 43,
+          "configurations_tried": 12,
+          "wall_clock_s": 9939.0,
+          "best_auc": {
+            "mean": 0.9965831415008507,
+            "sd": 0.0014071112487565305
+          },
+          "best_params": {
+            "class_weight": null,
+            "max_depth": null,
+            "max_features": 0.2,
+            "min_samples_leaf": 3,
+            "n_estimators": 479
+          },
+          "selected_from": "extension"
+        }
       },
       "configurations": [
         {
@@ -2046,7 +2072,8 @@
             "sd": 0.012660244026537084
           },
           "mean_fit_time_s": 28.858013939857482,
-          "rank_by_auc": 16
+          "rank_by_auc": 28,
+          "search": "original"
         },
         {
           "params": {
@@ -2065,7 +2092,8 @@
             "sd": 0.012703770265573512
           },
           "mean_fit_time_s": 41.28600363731384,
-          "rank_by_auc": 17
+          "rank_by_auc": 29,
+          "search": "original"
         },
         {
           "params": {
@@ -2084,7 +2112,8 @@
             "sd": 0.012620688343242425
           },
           "mean_fit_time_s": 649.6165347337723,
-          "rank_by_auc": 1
+          "rank_by_auc": 5,
+          "search": "original"
         },
         {
           "params": {
@@ -2103,7 +2132,8 @@
             "sd": 0.009490705522981539
           },
           "mean_fit_time_s": 25.527122235298158,
-          "rank_by_auc": 24
+          "rank_by_auc": 36,
+          "search": "original"
         },
         {
           "params": {
@@ -2122,7 +2152,8 @@
             "sd": 0.011056303597150598
           },
           "mean_fit_time_s": 425.4524413347244,
-          "rank_by_auc": 6
+          "rank_by_auc": 16,
+          "search": "original"
         },
         {
           "params": {
@@ -2141,7 +2172,8 @@
             "sd": 0.012826143013667751
           },
           "mean_fit_time_s": 88.59354865550995,
-          "rank_by_auc": 9
+          "rank_by_auc": 21,
+          "search": "original"
         },
         {
           "params": {
@@ -2160,7 +2192,8 @@
             "sd": 0.012507187458520306
           },
           "mean_fit_time_s": 45.24499146938324,
-          "rank_by_auc": 15
+          "rank_by_auc": 27,
+          "search": "original"
         },
         {
           "params": {
@@ -2179,7 +2212,8 @@
             "sd": 0.012739679639540853
           },
           "mean_fit_time_s": 101.58011429309845,
-          "rank_by_auc": 13
+          "rank_by_auc": 25,
+          "search": "original"
         },
         {
           "params": {
@@ -2198,7 +2232,8 @@
             "sd": 0.01310941120400634
           },
           "mean_fit_time_s": 145.8883817911148,
-          "rank_by_auc": 8
+          "rank_by_auc": 20,
+          "search": "original"
         },
         {
           "params": {
@@ -2217,7 +2252,8 @@
             "sd": 0.010356143704721094
           },
           "mean_fit_time_s": 25.996073770523072,
-          "rank_by_auc": 22
+          "rank_by_auc": 34,
+          "search": "original"
         },
         {
           "params": {
@@ -2236,7 +2272,8 @@
             "sd": 0.01109547267582007
           },
           "mean_fit_time_s": 16.531076002120972,
-          "rank_by_auc": 20
+          "rank_by_auc": 32,
+          "search": "original"
         },
         {
           "params": {
@@ -2255,7 +2292,8 @@
             "sd": 0.011558018058829687
           },
           "mean_fit_time_s": 223.9416050195694,
-          "rank_by_auc": 7
+          "rank_by_auc": 19,
+          "search": "original"
         },
         {
           "params": {
@@ -2274,7 +2312,8 @@
             "sd": 0.013001558589483523
           },
           "mean_fit_time_s": 37.08020889759064,
-          "rank_by_auc": 12
+          "rank_by_auc": 24,
+          "search": "original"
         },
         {
           "params": {
@@ -2293,7 +2332,8 @@
             "sd": 0.009616168440565497
           },
           "mean_fit_time_s": 27.19466986656189,
-          "rank_by_auc": 23
+          "rank_by_auc": 35,
+          "search": "original"
         },
         {
           "params": {
@@ -2312,7 +2352,8 @@
             "sd": 0.011486855819285028
           },
           "mean_fit_time_s": 14.821327424049377,
-          "rank_by_auc": 19
+          "rank_by_auc": 31,
+          "search": "original"
         },
         {
           "params": {
@@ -2331,7 +2372,8 @@
             "sd": 0.012412882884987783
           },
           "mean_fit_time_s": 144.7226897954941,
-          "rank_by_auc": 10
+          "rank_by_auc": 22,
+          "search": "original"
         },
         {
           "params": {
@@ -2350,7 +2392,8 @@
             "sd": 0.011959990836467338
           },
           "mean_fit_time_s": 681.5528277158737,
-          "rank_by_auc": 2
+          "rank_by_auc": 6,
+          "search": "original"
         },
         {
           "params": {
@@ -2369,7 +2412,8 @@
             "sd": 0.012731688821588472
           },
           "mean_fit_time_s": 58.97249114513397,
-          "rank_by_auc": 18
+          "rank_by_auc": 30,
+          "search": "original"
         },
         {
           "params": {
@@ -2388,7 +2432,8 @@
             "sd": 0.012345732660931088
           },
           "mean_fit_time_s": 28.977453064918517,
-          "rank_by_auc": 14
+          "rank_by_auc": 26,
+          "search": "original"
         },
         {
           "params": {
@@ -2407,7 +2452,8 @@
             "sd": 0.012585832266611592
           },
           "mean_fit_time_s": 176.80625619888306,
-          "rank_by_auc": 3
+          "rank_by_auc": 11,
+          "search": "original"
         },
         {
           "params": {
@@ -2426,7 +2472,8 @@
             "sd": 0.01164077753624749
           },
           "mean_fit_time_s": 49.75230038166046,
-          "rank_by_auc": 11
+          "rank_by_auc": 23,
+          "search": "original"
         },
         {
           "params": {
@@ -2445,7 +2492,8 @@
             "sd": 0.012853604677974284
           },
           "mean_fit_time_s": 219.4290095090866,
-          "rank_by_auc": 4
+          "rank_by_auc": 13,
+          "search": "original"
         },
         {
           "params": {
@@ -2464,7 +2512,8 @@
             "sd": 0.011964730917500839
           },
           "mean_fit_time_s": 13.730126667022706,
-          "rank_by_auc": 21
+          "rank_by_auc": 33,
+          "search": "original"
         },
         {
           "params": {
@@ -2483,67 +2532,308 @@
             "sd": 0.012644651910934918
           },
           "mean_fit_time_s": 99.51636133193969,
-          "rank_by_auc": 5
+          "rank_by_auc": 14,
+          "search": "original"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": null,
+            "max_features": 0.1,
+            "min_samples_leaf": 3,
+            "n_estimators": 116
+          },
+          "auc": {
+            "mean": 0.996106572877455,
+            "sd": 0.001449278149860752
+          },
+          "accuracy": {
+            "mean": 0.9689613500940977,
+            "sd": 0.01225908475243733
+          },
+          "mean_fit_time_s": 177.6032728433609,
+          "rank_by_auc": 10,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": "balanced_subsample",
+            "max_depth": 20,
+            "max_features": 0.2,
+            "min_samples_leaf": 4,
+            "n_estimators": 466
+          },
+          "auc": {
+            "mean": 0.99630273680973,
+            "sd": 0.0012746282900325462
+          },
+          "accuracy": {
+            "mean": 0.9677160449013756,
+            "sd": 0.01153901878652734
+          },
+          "mean_fit_time_s": 875.0100389003753,
+          "rank_by_auc": 7,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": null,
+            "max_features": 0.2,
+            "min_samples_leaf": 3,
+            "n_estimators": 479
+          },
+          "auc": {
+            "mean": 0.9965831415008507,
+            "sd": 0.0014071112487565305
+          },
+          "accuracy": {
+            "mean": 0.9703814172190608,
+            "sd": 0.01202247191181809
+          },
+          "mean_fit_time_s": 1580.4907193660736,
+          "rank_by_auc": 1,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": "balanced_subsample",
+            "max_depth": 20,
+            "max_features": 0.1,
+            "min_samples_leaf": 3,
+            "n_estimators": 431
+          },
+          "auc": {
+            "mean": 0.9958665692678871,
+            "sd": 0.0015835514141009372
+          },
+          "accuracy": {
+            "mean": 0.9672674406699837,
+            "sd": 0.011859734782900101
+          },
+          "mean_fit_time_s": 420.53392746448515,
+          "rank_by_auc": 15,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": 20,
+            "max_features": 0.3,
+            "min_samples_leaf": 5,
+            "n_estimators": 340
+          },
+          "auc": {
+            "mean": 0.996118640503623,
+            "sd": 0.0014755388181825458
+          },
+          "accuracy": {
+            "mean": 0.9692107759826907,
+            "sd": 0.011828045443117548
+          },
+          "mean_fit_time_s": 928.8173096895218,
+          "rank_by_auc": 9,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": "balanced_subsample",
+            "max_depth": null,
+            "max_features": 0.05,
+            "min_samples_leaf": 5,
+            "n_estimators": 275
+          },
+          "auc": {
+            "mean": 0.9955066427416174,
+            "sd": 0.0014440079412781626
+          },
+          "accuracy": {
+            "mean": 0.9649507111163234,
+            "sd": 0.011974491029512702
+          },
+          "mean_fit_time_s": 170.50981216430665,
+          "rank_by_auc": 18,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": 40,
+            "max_features": 0.3,
+            "min_samples_leaf": 1,
+            "n_estimators": 173
+          },
+          "auc": {
+            "mean": 0.9965145252908542,
+            "sd": 0.0012146678986985034
+          },
+          "accuracy": {
+            "mean": 0.9722248220890645,
+            "sd": 0.011739147665561401
+          },
+          "mean_fit_time_s": 783.5879095554352,
+          "rank_by_auc": 3,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": null,
+            "max_features": 0.3,
+            "min_samples_leaf": 5,
+            "n_estimators": 476
+          },
+          "auc": {
+            "mean": 0.9964970827379643,
+            "sd": 0.0013170452194382182
+          },
+          "accuracy": {
+            "mean": 0.9700326999958426,
+            "sd": 0.012173345913437652
+          },
+          "mean_fit_time_s": 2192.3866551399233,
+          "rank_by_auc": 4,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": 20,
+            "max_features": 0.3,
+            "min_samples_leaf": 1,
+            "n_estimators": 281
+          },
+          "auc": {
+            "mean": 0.9965226761482334,
+            "sd": 0.0013242363576918216
+          },
+          "accuracy": {
+            "mean": 0.970904610947611,
+            "sd": 0.011118145363450948
+          },
+          "mean_fit_time_s": 794.135741686821,
+          "rank_by_auc": 2,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": 40,
+            "max_features": 0.1,
+            "min_samples_leaf": 4,
+            "n_estimators": 218
+          },
+          "auc": {
+            "mean": 0.9959863021975609,
+            "sd": 0.0017031227349029357
+          },
+          "accuracy": {
+            "mean": 0.9690111943192597,
+            "sd": 0.01177870260672782
+          },
+          "mean_fit_time_s": 297.7231226921082,
+          "rank_by_auc": 12,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": 40,
+            "max_features": 0.05,
+            "min_samples_leaf": 3,
+            "n_estimators": 383
+          },
+          "auc": {
+            "mean": 0.995780694124804,
+            "sd": 0.0016148493891614297
+          },
+          "accuracy": {
+            "mean": 0.9661465319699853,
+            "sd": 0.012240265892034046
+          },
+          "mean_fit_time_s": 255.79618191719055,
+          "rank_by_auc": 17,
+          "search": "extension"
+        },
+        {
+          "params": {
+            "class_weight": null,
+            "max_depth": 20,
+            "max_features": 0.2,
+            "min_samples_leaf": 4,
+            "n_estimators": 206
+          },
+          "auc": {
+            "mean": 0.9961432998474475,
+            "sd": 0.0015136457870644302
+          },
+          "accuracy": {
+            "mean": 0.9699080615107398,
+            "sd": 0.011624486361955504
+          },
+          "mean_fit_time_s": 374.22137043476107,
+          "rank_by_auc": 8,
+          "search": "extension"
         }
       ],
       "selected": {
         "params": {
           "class_weight": null,
-          "max_depth": 40,
-          "max_features": 0.1,
-          "min_samples_leaf": 2,
-          "n_estimators": 443
+          "max_depth": null,
+          "max_features": 0.2,
+          "min_samples_leaf": 3,
+          "n_estimators": 479
         },
         "fold_auc": [
-          0.9982471209518355,
-          0.997039032086125,
-          0.9932158808933003,
-          0.9970769749867899,
-          0.9982598343487589,
-          0.995549571229397,
-          0.9963074161080234,
-          0.9951262119852048,
-          0.9969810984421653,
-          0.9967123265355161
+          0.9980489915378253,
+          0.996704562983281,
+          0.9933310428198765,
+          0.997480853339445,
+          0.9984452211335841,
+          0.9961791987369251,
+          0.9963224405864639,
+          0.9951502766159271,
+          0.9970829593129485,
+          0.9970858679422311
         ],
         "fold_accuracy": [
-          0.989041095890411,
-          0.9835616438356164,
+          0.9895392278953923,
+          0.9828144458281445,
           0.9584059775840598,
-          0.9569008470353761,
-          0.9800697558545092,
-          0.9546586945690084,
-          0.9618834080717489,
-          0.9696063776781265,
-          0.9823119083208769,
-          0.9561643835616438
+          0.9616342800199302,
+          0.9815645241654211,
+          0.9544095665171899,
+          0.9623816641753862,
+          0.9720976581963129,
+          0.9818136522172397,
+          0.9591531755915318
         ],
         "auc": {
-          "mean": 0.9964515467567117,
-          "sd": 0.0014366314976909807
+          "mean": 0.9965831415008507,
+          "sd": 0.0014071112487565305
         },
         "accuracy": {
-          "mean": 0.9692604092401377,
-          "sd": 0.012620688343242425
+          "mean": 0.9703814172190608,
+          "sd": 0.01202247191181809
         },
-        "cv_mean_fit_time_s": 649.6165347337723,
-        "cv_mean_score_time_s": 1.0878820657730102
+        "cv_mean_fit_time_s": 1580.4907193660736,
+        "cv_mean_score_time_s": 1.1975781202316285
       },
-      "fit_time_full_dev_s": 406.03,
+      "fit_time_full_dev_s": 1010.16,
       "refit": {},
       "production": {
-        "latency_ms_per_1000_rows": 160.1,
-        "serialized_bytes": 11410944,
-        "cold_load_s": 0.973,
-        "peak_rss_mb_load_and_predict_1000": 311.4,
+        "latency_ms_per_1000_rows": 174.2,
+        "serialized_bytes": 11048144,
+        "cold_load_s": 0.976,
+        "peak_rss_mb_load_and_predict_1000": 307.1,
         "measured": "re-measured for all models sequentially after the searches (median of 3 fresh processes, each predicting 1,000 development rows 5 times, single thread); joblib compress=3 size of the pipeline refitted on the whole development set",
         "at_end_of_search": {
-          "latency_ms_per_1000_rows": 159.8,
-          "peak_rss_mb_load_and_predict_1000": 313.1,
-          "cold_load_s": 1.162
+          "latency_ms_per_1000_rows": 174.0,
+          "peak_rss_mb_load_and_predict_1000": 305.4,
+          "cold_load_s": 1.173
         }
       },
-      "wall_clock_s": 3822.3,
+      "wall_clock_s": 13761.3,
       "finished": "2026-12-18T23:41:35-08:00"
     },
     "mlp": {
@@ -5249,6 +5539,161 @@
     "wall_clock_s": 118.7,
     "finished": "2026-12-19T07:08:13-08:00"
   },
+  "fold_accuracy_analysis": {
+    "model": "xgboost",
+    "feature_set": "numeric_text",
+    "hyperparameters": {
+      "colsample_bytree": 0.4370188045632659,
+      "gamma": 0.0,
+      "learning_rate": 0.035618194276007695,
+      "max_depth": 9,
+      "min_child_weight": 2.3838810252913785,
+      "reg_lambda": 0.8102783182825894,
+      "subsample": 0.6467440873590191
+    },
+    "method": "out-of-fold P(malware) from cross_val_predict with the same 10 folds (development set only), threshold 0.5; 'large' groups have more than 10 rows with the same SHA1",
+    "folds": [
+      {
+        "fold": 0,
+        "rows": 4015,
+        "accuracy": 0.9920298879202989,
+        "misclassified_rows": 32,
+        "misclassified_in_groups_over_10_rows": 0,
+        "rows_in_groups_over_10_rows": 197,
+        "sha1_groups": 3462,
+        "accuracy_each_sha1_group_once": 0.9911900635470826,
+        "largest_group_rows": 197,
+        "largest_group_misclassified_rows": 0
+      },
+      {
+        "fold": 1,
+        "rows": 4015,
+        "accuracy": 0.9818181818181818,
+        "misclassified_rows": 73,
+        "misclassified_in_groups_over_10_rows": 0,
+        "rows_in_groups_over_10_rows": 135,
+        "sha1_groups": 3472,
+        "accuracy_each_sha1_group_once": 0.9828629032258065,
+        "largest_group_rows": 135,
+        "largest_group_misclassified_rows": 0
+      },
+      {
+        "fold": 2,
+        "rows": 4015,
+        "accuracy": 0.9581569115815691,
+        "misclassified_rows": 168,
+        "misclassified_in_groups_over_10_rows": 99,
+        "rows_in_groups_over_10_rows": 131,
+        "sha1_groups": 3474,
+        "accuracy_each_sha1_group_once": 0.9828151986183075,
+        "largest_group_rows": 84,
+        "largest_group_misclassified_rows": 84
+      },
+      {
+        "fold": 3,
+        "rows": 4014,
+        "accuracy": 0.9636273044344793,
+        "misclassified_rows": 146,
+        "misclassified_in_groups_over_10_rows": 94,
+        "rows_in_groups_over_10_rows": 141,
+        "sha1_groups": 3474,
+        "accuracy_each_sha1_group_once": 0.9869027058146229,
+        "largest_group_rows": 83,
+        "largest_group_misclassified_rows": 83
+      },
+      {
+        "fold": 4,
+        "rows": 4014,
+        "accuracy": 0.9825610363726955,
+        "misclassified_rows": 70,
+        "misclassified_in_groups_over_10_rows": 12,
+        "rows_in_groups_over_10_rows": 131,
+        "sha1_groups": 3473,
+        "accuracy_each_sha1_group_once": 0.9883961992513677,
+        "largest_group_rows": 82,
+        "largest_group_misclassified_rows": 0
+      },
+      {
+        "fold": 5,
+        "rows": 4014,
+        "accuracy": 0.9668659691081216,
+        "misclassified_rows": 133,
+        "misclassified_in_groups_over_10_rows": 81,
+        "rows_in_groups_over_10_rows": 131,
+        "sha1_groups": 3474,
+        "accuracy_each_sha1_group_once": 0.9863270005757052,
+        "largest_group_rows": 81,
+        "largest_group_misclassified_rows": 81
+      },
+      {
+        "fold": 6,
+        "rows": 4014,
+        "accuracy": 0.9845540607872446,
+        "misclassified_rows": 62,
+        "misclassified_in_groups_over_10_rows": 26,
+        "rows_in_groups_over_10_rows": 132,
+        "sha1_groups": 3475,
+        "accuracy_each_sha1_group_once": 0.9920863309352518,
+        "largest_group_rows": 62,
+        "largest_group_misclassified_rows": 0
+      },
+      {
+        "fold": 7,
+        "rows": 4014,
+        "accuracy": 0.9730941704035875,
+        "misclassified_rows": 108,
+        "misclassified_in_groups_over_10_rows": 50,
+        "rows_in_groups_over_10_rows": 141,
+        "sha1_groups": 3475,
+        "accuracy_each_sha1_group_once": 0.9860431654676259,
+        "largest_group_rows": 45,
+        "largest_group_misclassified_rows": 0
+      },
+      {
+        "fold": 8,
+        "rows": 4014,
+        "accuracy": 0.9808171400099651,
+        "misclassified_rows": 77,
+        "misclassified_in_groups_over_10_rows": 14,
+        "rows_in_groups_over_10_rows": 131,
+        "sha1_groups": 3474,
+        "accuracy_each_sha1_group_once": 0.9866508347725964,
+        "largest_group_rows": 45,
+        "largest_group_misclassified_rows": 0
+      },
+      {
+        "fold": 9,
+        "rows": 4015,
+        "accuracy": 0.972851805728518,
+        "misclassified_rows": 109,
+        "misclassified_in_groups_over_10_rows": 36,
+        "rows_in_groups_over_10_rows": 140,
+        "sha1_groups": 3476,
+        "accuracy_each_sha1_group_once": 0.9854718066743383,
+        "largest_group_rows": 36,
+        "largest_group_misclassified_rows": 36
+      }
+    ],
+    "row_accuracy": {
+      "mean": 0.975637646816466,
+      "sd": 0.010010816316540204,
+      "min": 0.9581569115815691,
+      "max": 0.9920298879202989
+    },
+    "group_accuracy": {
+      "mean": 0.9868746208882705,
+      "sd": 0.002892799997757609,
+      "min": 0.9828151986183075,
+      "max": 0.9920863309352518
+    },
+    "matches_search_fold_accuracy": true,
+    "misclassified_rows": 978,
+    "misclassified_rows_in_groups_over_10_rows": 412,
+    "share_of_errors_in_groups_over_10_rows": 0.4212678936605317,
+    "share_of_rows_in_groups_over_10_rows": 0.03512355520127541,
+    "wall_clock_s": 380.2,
+    "finished": "2026-12-19T07:32:52-08:00"
+  },
   "selection": {
     "model": "xgboost",
     "display": "XGBoost",
@@ -5303,10 +5748,15 @@
       "xgboost",
       "random_forest"
     ],
+    "tied_after_accuracy": [
+      "lightgbm",
+      "xgboost"
+    ],
     "reasoning": [
-      "Highest mean CV AUC: lightgbm (0.99724). Ranking by mean CV AUC: lightgbm 0.99724, xgboost 0.99720, random_forest 0.99645, catboost 0.99587, mlp 0.99358, logistic_regression 0.99180, decision_tree 0.98795.",
-      "Within 0.001 AUC of the best (near-tied): ['lightgbm', 'xgboost', 'random_forest']. Tie-break 1: mean CV accuracy: lightgbm 0.97541, xgboost 0.97564, random_forest 0.96926.",
-      "Still tied within 0.001 accuracy: ['lightgbm', 'xgboost']. Tie-break 2: production considerations on a 512 MB host (peak RSS < 350 MB required; then lowest peak RSS, differences under 10 MB counting as equal; then lowest latency, differences under 10% counting as equal; then smallest artifact): lightgbm: 188.9 MB peak, 118.9 ms/1k rows, 1.78 MB; xgboost: 192.2 MB peak, 107.7 ms/1k rows, 1.14 MB. Selected: xgboost."
+      "Highest mean CV AUC: lightgbm (0.99724). Ranking by mean CV AUC: lightgbm 0.99724, xgboost 0.99720, random_forest 0.99658, catboost 0.99587, mlp 0.99358, logistic_regression 0.99180, decision_tree 0.98795.",
+      "Within 0.001 AUC of the best (near-tied): ['lightgbm', 'xgboost', 'random_forest']. Tie-break 1: mean CV accuracy: lightgbm 0.97541, xgboost 0.97564, random_forest 0.97038.",
+      "Still tied within 0.001 accuracy: ['lightgbm', 'xgboost']. Tie-break 2: production considerations on a 512 MB host (peak RSS < 350 MB required; then lowest peak RSS, differences under 10 MB counting as equal; then lowest latency, differences under 10% counting as equal; then smallest artifact): lightgbm: 188.9 MB peak, 118.9 ms/1k rows, 1.78 MB; xgboost: 192.2 MB peak, 107.7 ms/1k rows, 1.14 MB. Selected: xgboost.",
+      "xgboost and lightgbm are statistically indistinguishable on cross-validation: their mean AUC and accuracy differ by far less than one fold-to-fold SD, so the choice between them rests on the production criteria, not on predictive performance. The production tie-break rule was revised (see rule_revisions) after the CV results were seen and before any hold-out data was read; data/holdout.csv had not been opened when this selection was frozen."
     ],
     "excluded_features": [
       "Label",
@@ -5314,8 +5764,8 @@
       "FirstSeenDate"
     ],
     "seed": 42,
-    "selected_at": "2026-12-19T07:14:26-08:00",
-    "git_commit": "9c570689b9e3149d8ae72a6f8364a1f169e2eab1",
+    "selected_at": "2026-12-19T10:23:44-08:00",
+    "git_commit": "e1bfacc435e3e317a0a08dd749a31c8924c11d24",
     "git_dirty": false,
     "frozen": "Preprocessing, hyperparameters and threshold are frozen here, before data/holdout.csv is read. eval.py refits this configuration on the whole development set and scores the hold-out once."
   },
@@ -5323,12 +5773,12 @@
     "feature_sets_s": 117.3,
     "search_logistic_regression_s": 1254.1,
     "search_decision_tree_s": 196.7,
-    "search_random_forest_s": 3822.3,
+    "search_random_forest_s": 13761.3,
     "search_mlp_s": 1129.7,
     "search_xgboost_s": 5630.8,
     "search_lightgbm_s": 2641.3,
     "search_catboost_s": 17269.7,
     "first_seen_date_s": 118.7,
-    "total_s": 32180.6
+    "total_s": 42119.6
   }
 }
