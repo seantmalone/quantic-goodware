@@ -140,3 +140,13 @@ def test_size_budget_redraws_with_shorter_rows(make_samples, raw, tmp_path, monk
 def test_main_reports_missing_holdout(make_samples, tmp_path, capsys):
     assert make_samples.main(["--holdout", str(tmp_path / "none.csv"), "--no-model"]) == 1
     assert "not found" in capsys.readouterr().out
+
+
+def test_refuses_to_run_before_the_final_evaluation(make_samples, tmp_path, monkeypatch, capsys):
+    holdout = tmp_path / "holdout.csv"
+    holdout.write_text("x\n")
+    monkeypatch.setattr(make_samples, "HOLDOUT_REPORT", tmp_path / "missing" / "holdout.json")
+    out = tmp_path / "out"
+    assert make_samples.main(["--holdout", str(holdout), "--out", str(out), "--no-model"]) == 1
+    assert "final hold-out evaluation" in capsys.readouterr().out
+    assert not out.exists()

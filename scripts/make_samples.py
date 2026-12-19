@@ -37,6 +37,7 @@ from goodware.data.schema import BY_NAME, INPUT_COLUMNS, LABEL, parse_raw, read_
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HOLDOUT = ROOT / "data" / "holdout.csv"
+HOLDOUT_REPORT = ROOT / "reports" / "holdout.json"  # written by the final evaluation
 DEFAULT_OUT = ROOT / "samples"
 SEED = 20261219
 SIZE_BUDGET = 1_800_000  # bytes per CSV; comfortably under 2 MB
@@ -341,6 +342,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--no-model", action="store_true", help="do not load the production model")
     args = parser.parse_args(argv)
+    if not HOLDOUT_REPORT.is_file():
+        print(
+            f"{HOLDOUT_REPORT.name} not found: samples are drawn from hold-out rows, so this "
+            "script runs only after the final hold-out evaluation (`make eval`)."
+        )
+        return 1
     if not args.holdout.is_file():
         print(f"{args.holdout} not found: run `make data` (and the final evaluation) first.")
         return 1
