@@ -1,0 +1,40 @@
+{
+  "dataset": {
+    "source": "https://raw.githubusercontent.com/fabriciojoc/brazilian-malware-dataset/9f0d8a65a42a87eb0944a67fecc03934bace2d20/brazilian-malware.zip",
+    "commit": "9f0d8a65a42a87eb0944a67fecc03934bace2d20",
+    "zip_sha256": "657136309532868b78b646b14716013d5c36681f5d4bd008536523c1912ea7b7",
+    "csv_sha256": "d13e54cf1970ffedbf1043196c135da3187c90a82e397f681d843ed320249242",
+    "rows": 50181,
+    "groups": 43411,
+    "class_counts": {
+      "goodware": 21116,
+      "malware": 29065
+    },
+    "malware_fraction": 0.5792
+  },
+  "method": "first test fold of StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) on Label, groups=SHA1",
+  "seed": 42,
+  "holdout_fraction": 0.2,
+  "dev": {
+    "file": "data/dev.csv",
+    "rows": 40144,
+    "groups": 34729,
+    "class_counts": {
+      "goodware": 16892,
+      "malware": 23252
+    },
+    "malware_fraction": 0.5792
+  },
+  "holdout": {
+    "file": "data/holdout.csv",
+    "rows": 10037,
+    "groups": 8682,
+    "class_counts": {
+      "goodware": 4224,
+      "malware": 5813
+    },
+    "malware_fraction": 0.5792
+  },
+  "groups_in_both_parts": 0,
+  "no_group_in_both_parts": true
+}

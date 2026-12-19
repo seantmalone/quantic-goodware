@@ -1,0 +1,850 @@
+{
+  "source": "data/dev.csv (development set only; the hold-out is not read)",
+  "shape": {
+    "rows": 40144,
+    "columns": 28
+  },
+  "class_balance": {
+    "goodware": {
+      "rows": 16892,
+      "fraction": 0.4208
+    },
+    "malware": {
+      "rows": 23252,
+      "fraction": 0.5792
+    }
+  },
+  "missing_values": {
+    "rule": "Text cells are strings; an empty text cell is ''. Numeric cells may not be empty. The loader rejects anything else.",
+    "missing_total": 0,
+    "empty_text_cells": {
+      "FirstSeenDate": 0,
+      "Identify": 11307,
+      "ImportedDlls": 0,
+      "ImportedSymbols": 0,
+      "SHA1": 0
+    }
+  },
+  "columns": {
+    "BaseOfCode": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 610
+    },
+    "BaseOfData": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 1557
+    },
+    "Characteristics": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 63
+    },
+    "DllCharacteristics": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 52
+    },
+    "Entropy": {
+      "kind": "float",
+      "role": "feature",
+      "dtype": "float64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 34729
+    },
+    "FileAlignment": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 5
+    },
+    "FirstSeenDate": {
+      "kind": "text",
+      "role": "excluded",
+      "dtype": "object",
+      "missing": 0,
+      "empty": 0,
+      "unique": 2185
+    },
+    "Identify": {
+      "kind": "text",
+      "role": "feature",
+      "dtype": "object",
+      "missing": 0,
+      "empty": 11307,
+      "unique": 231
+    },
+    "ImageBase": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 3297
+    },
+    "ImportedDlls": {
+      "kind": "text",
+      "role": "feature",
+      "dtype": "object",
+      "missing": 0,
+      "empty": 0,
+      "unique": 9319
+    },
+    "ImportedSymbols": {
+      "kind": "text",
+      "role": "feature",
+      "dtype": "object",
+      "missing": 0,
+      "empty": 0,
+      "unique": 15704
+    },
+    "Label": {
+      "kind": "int",
+      "role": "target",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 2
+    },
+    "Machine": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 2
+    },
+    "Magic": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 1
+    },
+    "NumberOfRvaAndSizes": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 26
+    },
+    "NumberOfSections": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 21
+    },
+    "NumberOfSymbols": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 63
+    },
+    "PE_TYPE": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 1
+    },
+    "PointerToSymbolTable": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 76
+    },
+    "SHA1": {
+      "kind": "text",
+      "role": "identifier",
+      "dtype": "object",
+      "missing": 0,
+      "empty": 0,
+      "unique": 34729
+    },
+    "Size": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 15444
+    },
+    "SizeOfCode": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 4991
+    },
+    "SizeOfHeaders": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 13
+    },
+    "SizeOfImage": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 3062
+    },
+    "SizeOfInitializedData": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 4209
+    },
+    "SizeOfOptionalHeader": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 1
+    },
+    "SizeOfUninitializedData": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 676
+    },
+    "TimeDateStamp": {
+      "kind": "int",
+      "role": "feature",
+      "dtype": "int64",
+      "missing": 0,
+      "empty": 0,
+      "unique": 20002
+    }
+  },
+  "constant_columns": [
+    "Magic",
+    "PE_TYPE",
+    "SizeOfOptionalHeader"
+  ],
+  "feature_roles": {
+    "numeric_features": [
+      "BaseOfCode",
+      "BaseOfData",
+      "Characteristics",
+      "DllCharacteristics",
+      "Entropy",
+      "FileAlignment",
+      "ImageBase",
+      "Machine",
+      "Magic",
+      "NumberOfRvaAndSizes",
+      "NumberOfSections",
+      "NumberOfSymbols",
+      "PE_TYPE",
+      "PointerToSymbolTable",
+      "Size",
+      "SizeOfCode",
+      "SizeOfHeaders",
+      "SizeOfImage",
+      "SizeOfInitializedData",
+      "SizeOfOptionalHeader",
+      "SizeOfUninitializedData",
+      "TimeDateStamp"
+    ],
+    "text_features": [
+      "Identify",
+      "ImportedDlls",
+      "ImportedSymbols"
+    ],
+    "excluded": {
+      "SHA1": "identifier / group key",
+      "FirstSeenDate": "leakage",
+      "Label": "target"
+    }
+  },
+  "duplicates": {
+    "distinct_sha1": 34729,
+    "sha1_groups_with_repeats": 2832,
+    "rows_in_repeated_groups": 8247,
+    "rows_repeating_an_earlier_sha1": 5415,
+    "largest_group_size": 197,
+    "groups_with_conflicting_labels": 13,
+    "rows_in_conflicting_groups": 38,
+    "fully_identical_rows_beyond_first": 2021,
+    "identical_feature_rows_beyond_first": 5415,
+    "identical_feature_groups_with_conflicting_labels": 13,
+    "repeated_sha1_rows_whose_group_label_is_unanimous": 0.9954,
+    "handling": "All rows are kept. SHA1 is the group key for the hold-out split and for cross-validation, so repeated hashes never straddle a train/validation boundary. Hashes with conflicting labels are kept and treated as label noise."
+  },
+  "numeric_summary": {
+    "BaseOfCode": {
+      "min": 0.0,
+      "p01": 4096.0,
+      "median": 4096.0,
+      "p99": 2101248.0,
+      "max": 245710848.0,
+      "mean": 183966.21124,
+      "std": 3889816.531648,
+      "zeros": 9,
+      "median_by_class": {
+        "goodware": 4096.0,
+        "malware": 4096.0
+      }
+    },
+    "BaseOfData": {
+      "min": 0.0,
+      "p01": 8192.0,
+      "median": 331776.0,
+      "p99": 6835609.6,
+      "max": 941510656.0,
+      "mean": 908019.245018,
+      "std": 7811897.04859,
+      "zeros": 110,
+      "median_by_class": {
+        "goodware": 73728.0,
+        "malware": 577536.0
+      }
+    },
+    "Characteristics": {
+      "min": 2.0,
+      "p01": 258.0,
+      "median": 8462.0,
+      "p99": 41358.0,
+      "max": 44430.0,
+      "mean": 18964.456183,
+      "std": 16552.734864,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 8450.0,
+        "malware": 33166.0
+      }
+    },
+    "DllCharacteristics": {
+      "min": 0.0,
+      "p01": 0.0,
+      "median": 1.0,
+      "p99": 34144.0,
+      "max": 60708.0,
+      "mean": 10205.872584,
+      "std": 15063.774015,
+      "zeros": 16806,
+      "median_by_class": {
+        "goodware": 16704.0,
+        "malware": 0.0
+      }
+    },
+    "Entropy": {
+      "min": 0.011174,
+      "p01": 3.108143,
+      "median": 6.613268,
+      "p99": 7.999885,
+      "max": 8.0,
+      "mean": 6.687859,
+      "std": 1.144343,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 6.409328,
+        "malware": 6.699304
+      }
+    },
+    "FileAlignment": {
+      "min": 32.0,
+      "p01": 512.0,
+      "median": 512.0,
+      "p99": 4096.0,
+      "max": 4096.0,
+      "mean": 824.208051,
+      "std": 1013.866719,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 512.0,
+        "malware": 512.0
+      }
+    },
+    "ImageBase": {
+      "min": 65536.0,
+      "p01": 65536.0,
+      "median": 4194304.0,
+      "p99": 1920991232.0,
+      "max": 3212836864.0,
+      "mean": 164729795.188521,
+      "std": 409120372.387815,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 53280768.0,
+        "malware": 4194304.0
+      }
+    },
+    "Machine": {
+      "min": 332.0,
+      "p01": 332.0,
+      "median": 332.0,
+      "p99": 332.0,
+      "max": 452.0,
+      "mean": 332.068752,
+      "std": 2.871546,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 332.0,
+        "malware": 332.0
+      }
+    },
+    "Magic": {
+      "min": 267.0,
+      "p01": 267.0,
+      "median": 267.0,
+      "p99": 267.0,
+      "max": 267.0,
+      "mean": 267.0,
+      "std": 0.0,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 267.0,
+        "malware": 267.0
+      }
+    },
+    "NumberOfRvaAndSizes": {
+      "min": 11.0,
+      "p01": 16.0,
+      "median": 16.0,
+      "p99": 16.0,
+      "max": 2033305343.0,
+      "mean": 565169.400334,
+      "std": 27483085.794905,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 16.0,
+        "malware": 16.0
+      }
+    },
+    "NumberOfSections": {
+      "min": 1.0,
+      "p01": 2.0,
+      "median": 5.0,
+      "p99": 12.0,
+      "max": 28.0,
+      "mean": 5.709222,
+      "std": 2.508699,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 5.0,
+        "malware": 7.0
+      }
+    },
+    "NumberOfSymbols": {
+      "min": 0.0,
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "max": 4143872906.0,
+      "mean": 223948.993498,
+      "std": 25114270.305961,
+      "zeros": 39908,
+      "median_by_class": {
+        "goodware": 0.0,
+        "malware": 0.0
+      }
+    },
+    "PE_TYPE": {
+      "min": 267.0,
+      "p01": 267.0,
+      "median": 267.0,
+      "p99": 267.0,
+      "max": 267.0,
+      "mean": 267.0,
+      "std": 0.0,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 267.0,
+        "malware": 267.0
+      }
+    },
+    "PointerToSymbolTable": {
+      "min": 0.0,
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 0.0,
+      "max": 2425393296.0,
+      "mean": 594389.148192,
+      "std": 35294731.063978,
+      "zeros": 39892,
+      "median_by_class": {
+        "goodware": 0.0,
+        "malware": 0.0
+      }
+    },
+    "Size": {
+      "min": 2560.0,
+      "p01": 7680.0,
+      "median": 565349.0,
+      "p99": 121595090.47,
+      "max": 3986104226.0,
+      "mean": 7008407.078069,
+      "std": 59615783.112483,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 236032.0,
+        "malware": 731136.0
+      }
+    },
+    "SizeOfCode": {
+      "min": 0.0,
+      "p01": 2048.0,
+      "median": 266240.0,
+      "p99": 5778944.0,
+      "max": 97869824.0,
+      "mean": 683014.23346,
+      "std": 1610120.398128,
+      "zeros": 126,
+      "median_by_class": {
+        "goodware": 65024.0,
+        "malware": 526336.0
+      }
+    },
+    "SizeOfHeaders": {
+      "min": 512.0,
+      "p01": 512.0,
+      "median": 1024.0,
+      "p99": 4096.0,
+      "max": 50176.0,
+      "mean": 1608.180351,
+      "std": 1279.559003,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 1024.0,
+        "malware": 1024.0
+      }
+    },
+    "SizeOfImage": {
+      "min": 2944.0,
+      "p01": 24576.0,
+      "median": 520192.0,
+      "p99": 26593566.72,
+      "max": 1473761280.0,
+      "mean": 2485086.217093,
+      "std": 17815821.502584,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 163840.0,
+        "malware": 917504.0
+      }
+    },
+    "SizeOfInitializedData": {
+      "min": 0.0,
+      "p01": 2048.0,
+      "median": 77824.0,
+      "p99": 15007744.0,
+      "max": 4294803968.0,
+      "mean": 1537058.967392,
+      "std": 43891084.032637,
+      "zeros": 127,
+      "median_by_class": {
+        "goodware": 22528.0,
+        "malware": 133120.0
+      }
+    },
+    "SizeOfOptionalHeader": {
+      "min": 224.0,
+      "p01": 224.0,
+      "median": 224.0,
+      "p99": 224.0,
+      "max": 224.0,
+      "mean": 224.0,
+      "std": 0.0,
+      "zeros": 0,
+      "median_by_class": {
+        "goodware": 224.0,
+        "malware": 224.0
+      }
+    },
+    "SizeOfUninitializedData": {
+      "min": 0.0,
+      "p01": 0.0,
+      "median": 0.0,
+      "p99": 2097152.0,
+      "max": 245706752.0,
+      "mean": 184517.828617,
+      "std": 3899929.761846,
+      "zeros": 35216,
+      "median_by_class": {
+        "goodware": 0.0,
+        "malware": 0.0
+      }
+    },
+    "TimeDateStamp": {
+      "min": 0.0,
+      "p01": 708992537.0,
+      "median": 1367312820.0,
+      "p99": 1510864346.15,
+      "max": 4107316360.0,
+      "mean": 1222857419.24858,
+      "std": 287497146.875591,
+      "zeros": 36,
+      "median_by_class": {
+        "goodware": 1358416665.0,
+        "malware": 1368122239.0
+      }
+    }
+  },
+  "text_summary": {
+    "Identify": {
+      "empty": 11307,
+      "unique": 231,
+      "max_chars": 470,
+      "median_chars": 63.0,
+      "median_tokens": 10.0,
+      "max_tokens": 65,
+      "distinct_tokens": 482,
+      "top_values": {
+        "(empty)": 11307,
+        "microsoft visual c++ 8 vc8 -> microsoft corporation microsoft visual c++ v8.0 microsoft visual c++ 8": 3531,
+        "borland delphi 3.0 (???) borland delphi 4.0 borland delphi v3.0": 3522,
+        "microsoft visual c# / basic .net microsoft visual studio .net .net executable microsoft visual c# v7.0 / basic .net": 2797,
+        "borland delphi 3.0 (???) borland delphi 4.0": 2609,
+        "microsoft visual c# / basic .net": 1445,
+        "borland delphi 3.0 (???) borland delphi 4.0 borland delphi v3.0 borland delphi v6.0 - v7.0 borland delphi v3.0 borland delphi v6.0 - v7.0": 1374,
+        "acprotect 1.3x - 1.4x dll -> risco software inc. upx v0.89.6 - v1.02 / v1.05 - v1.22 upx v0.89.6 - v1.02 / v1.05 - v1.22 dll": 1214
+      },
+      "empty_by_class": {
+        "goodware": 7503,
+        "malware": 3804
+      }
+    },
+    "ImportedDlls": {
+      "empty": 0,
+      "unique": 9319,
+      "max_chars": 2924,
+      "median_chars": 117.0,
+      "median_tokens": 10.0,
+      "max_tokens": 82,
+      "distinct_tokens": 1321
+    },
+    "ImportedSymbols": {
+      "empty": 0,
+      "unique": 15704,
+      "max_chars": 62052,
+      "median_chars": 1741.0,
+      "median_tokens": 111.0,
+      "max_tokens": 2003,
+      "distinct_tokens": 45487
+    }
+  },
+  "leakage_candidates": {
+    "FirstSeenDate": {
+      "verdict": "leakage: excluded from the model",
+      "reason": "Records when the sample was collected, not a property of the file; the two classes were collected over different periods.",
+      "range_by_class": {
+        "goodware": [
+          "1970-01-01",
+          "2100-02-26"
+        ],
+        "malware": [
+          "2013-01-02",
+          "2019-07-08"
+        ]
+      },
+      "rows_by_year": {
+        "1970": {
+          "goodware": 12,
+          "malware": 0
+        },
+        "1976": {
+          "goodware": 1,
+          "malware": 0
+        },
+        "1984": {
+          "goodware": 1,
+          "malware": 0
+        },
+        "1992": {
+          "goodware": 1075,
+          "malware": 0
+        },
+        "1993": {
+          "goodware": 15,
+          "malware": 0
+        },
+        "1995": {
+          "goodware": 1,
+          "malware": 0
+        },
+        "1997": {
+          "goodware": 17,
+          "malware": 0
+        },
+        "1998": {
+          "goodware": 52,
+          "malware": 0
+        },
+        "1999": {
+          "goodware": 61,
+          "malware": 0
+        },
+        "2000": {
+          "goodware": 55,
+          "malware": 0
+        },
+        "2001": {
+          "goodware": 121,
+          "malware": 0
+        },
+        "2002": {
+          "goodware": 83,
+          "malware": 0
+        },
+        "2003": {
+          "goodware": 55,
+          "malware": 0
+        },
+        "2004": {
+          "goodware": 80,
+          "malware": 0
+        },
+        "2005": {
+          "goodware": 97,
+          "malware": 0
+        },
+        "2006": {
+          "goodware": 135,
+          "malware": 0
+        },
+        "2007": {
+          "goodware": 158,
+          "malware": 0
+        },
+        "2008": {
+          "goodware": 223,
+          "malware": 0
+        },
+        "2009": {
+          "goodware": 3920,
+          "malware": 0
+        },
+        "2010": {
+          "goodware": 1684,
+          "malware": 0
+        },
+        "2011": {
+          "goodware": 199,
+          "malware": 0
+        },
+        "2012": {
+          "goodware": 390,
+          "malware": 0
+        },
+        "2013": {
+          "goodware": 2815,
+          "malware": 8153
+        },
+        "2014": {
+          "goodware": 461,
+          "malware": 6936
+        },
+        "2015": {
+          "goodware": 918,
+          "malware": 5163
+        },
+        "2016": {
+          "goodware": 4179,
+          "malware": 570
+        },
+        "2017": {
+          "goodware": 59,
+          "malware": 2020
+        },
+        "2018": {
+          "goodware": 21,
+          "malware": 233
+        },
+        "2019": {
+          "goodware": 0,
+          "malware": 177
+        },
+        "2024": {
+          "goodware": 1,
+          "malware": 0
+        },
+        "2026": {
+          "goodware": 1,
+          "malware": 0
+        },
+        "2031": {
+          "goodware": 1,
+          "malware": 0
+        },
+        "2100": {
+          "goodware": 1,
+          "malware": 0
+        }
+      },
+      "best_single_cutoff": {
+        "threshold": "2013-01-02",
+        "malware_when": ">= threshold",
+        "accuracy": 0.7893
+      },
+      "accuracy_of_rule_malware_iff_inside_malware_date_range": 0.7894,
+      "majority_class_accuracy": 0.5792
+    },
+    "SHA1": {
+      "verdict": "identifier: not a feature; used as group key",
+      "reason": "A hash has no generalisable meaning, but rows sharing a hash share their label almost always, so a model (or a split) that saw the hash could memorise it.",
+      "rows_sharing_a_hash_with_another_row": 8247
+    },
+    "TimeDateStamp": {
+      "verdict": "kept as a numeric feature (a property of the file, set by the linker)",
+      "zero": 36,
+      "fixed_1992_borland_value": 8524,
+      "after_2019": 15,
+      "after_2019_by_class": {
+        "goodware": 4,
+        "malware": 11
+      },
+      "median_year_by_class": {
+        "goodware": 2013,
+        "malware": 2013
+      },
+      "best_single_cutoff": {
+        "threshold": 1450782258,
+        "malware_when": "< threshold",
+        "accuracy": 0.6438
+      },
+      "note": "Linker timestamps can be forged or fixed (0, the 1992 Borland value, future dates), so the feature is noisy; it is a file property, unlike FirstSeenDate."
+    }
+  },
+  "figures": [
+    "reports/figures/class_balance.png",
+    "reports/figures/numeric_by_class.png",
+    "reports/figures/first_seen_year_by_class.png",
+    "reports/figures/timedatestamp_year_by_class.png"
+  ]
+}
