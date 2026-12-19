@@ -9,6 +9,7 @@ from conftest import ACCESS_TOKEN
 from goodware.tools.fakes import FakeModel
 from goodware.web import ConfigurationError, create_app
 from goodware.web.access import COOKIE_NAME, safe_next
+from goodware.web.settings import settings_from_env
 
 
 def test_html_request_without_token_gets_access_page(world):
@@ -84,6 +85,19 @@ def test_safe_next():
     assert safe_next("/results/r_1?x=1") == "/results/r_1?x=1"
     for bad in (None, "", "https://evil.example", "//evil.example", "/\\evil", "javascript:x"):
         assert safe_next(bad) == "/"
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"GIT_SHA": "abc1234", "RENDER_GIT_COMMIT": "def5678"}, "abc1234"),
+        ({"GIT_SHA": " ", "RENDER_GIT_COMMIT": "def5678"}, "def5678"),
+        ({"RENDER_GIT_COMMIT": "def5678"}, "def5678"),
+        ({}, "dev"),
+    ],
+)
+def test_git_commit_prefers_git_sha_then_render_commit_then_dev(env, expected):
+    assert settings_from_env(env).git_sha == expected
 
 
 def test_health_is_open_and_has_the_expected_shape(make_world):

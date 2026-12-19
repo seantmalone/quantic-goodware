@@ -23,7 +23,7 @@ Variable                       Default                                     Produ
                                samples and /api/predict)
 ``RATE_UPLOAD_IP_PER_MIN``     60 per client IP                            optional
 ``TRUST_PROXY_HOPS``           0 (set 1 behind one reverse proxy)          recommended
-``GIT_SHA``                    ``dev``                                     set by deploy
+``GIT_SHA``                    ``RENDER_GIT_COMMIT``, else ``dev``         set by Render
 ``KEEP_ALIVE_URL``             unset (no self-ping)                        optional
 ``FLASK_DEBUG``                unset (production mode)                     must be unset
 =============================  ==========================================  ===============
@@ -114,7 +114,7 @@ def settings_from_env(env: Mapping[str, str] = os.environ) -> WebSettings:
         "admin_token": text("ADMIN_TOKEN"),
         "llm_key_configured": bool(text("ANTHROPIC_API_KEY")),
         "examples_dir": Path(examples_dir) if examples_dir else None,
-        "git_sha": text("GIT_SHA") or "dev",
+        "git_sha": text("GIT_SHA") or text("RENDER_GIT_COMMIT") or "dev",
         "keep_alive_url": text("KEEP_ALIVE_URL"),
         "debug": _truthy(env.get("FLASK_DEBUG")),
     }
