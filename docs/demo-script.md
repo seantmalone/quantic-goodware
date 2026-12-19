@@ -9,7 +9,7 @@ This is the script for the narrated screen-share the brief requires: what to sho
 - A terminal in the repository with the virtual environment installed, ready to run `make test` live (about 30 seconds), and `curl -s <base>/health` ready.
 - Keep secrets off screen: do not show `.env`, the Render environment page, GitHub secrets, or the full token link (crop or blur the address bar if it still shows `?access=`).
 - Zoom the browser so the activity record under each answer is readable.
-- Timing: the free host answers a chat turn in roughly 5–20 seconds, so the script uses seven live agent turns. Speak over the wait; skip the "if time allows" lines when behind.
+- Timing: the free host answers a chat turn in roughly 5–20 seconds, so the script uses nine live agent turns. Speak over the wait; skip the "if time allows" lines when behind.
 
 ## Script
 
@@ -55,7 +55,7 @@ Say:
 - "For the conditional task, evaluate_labeled computes meets_min_accuracy in code; the agent reads it and decides whether to call predict_record. Every tool call appears in the activity record under the answer. Failures produce a notice written by the app, so they can't be hidden."
 - "Limits: 8 tool calls per message, a 120-second turn limit, rate limits, 20 MB and 10,000-row uploads, and a daily cap on AI-model calls."
 
-### 4:25–5:10 Demo 1: single record with a follow-up
+### 4:25–5:25 Demo 1: single record with follow-ups
 
 Do:
 1. Click **Try it → Classify the example malware record**. The message reads: `Classify the built-in example record example:malware_example.` Press **Send**.
@@ -67,7 +67,11 @@ Follow-up (type, send, point at the activity record): `Why did the model classif
 
 Say: "No tool call this time. There is no explanation tool, so it says the output doesn't establish feature-level causes, instead of inventing a reason."
 
-### 5:10–6:00 Demo 2: batch with per-record results and a follow-up
+Second follow-up: `Is that score a probability?`
+
+Say: "Again no tool call. The score is the model's output for the malware class, compared with the 0.5 threshold; it isn't a calibrated probability, and the agent is instructed not to present it as a percentage confidence."
+
+### 5:25–6:30 Demo 2: batch with per-record results and follow-ups
 
 Do:
 1. Click **Try it → Classify the sample batch** (attaches `batch_unlabeled.csv`, 200 rows). Message: `Classify every row of the attached file and summarise the counts.` Send.
@@ -80,7 +84,11 @@ Follow-up: `List the first 10 rows predicted malware.`
 
 Say: "get_result with the result_id, predicted_class malware and limit 10: the answer comes from the stored per-row results, not from memory."
 
-### 6:00–7:10 Demo 3: labeled evaluation with conditional prediction, then false negatives
+Second follow-up: `What was predicted for row 17?`
+
+Say: "get_result again, this time with row_numbers 17: the row's SHA1, predicted class and score come from the same stored result."
+
+### 6:30–7:40 Demo 3: labeled evaluation with conditional prediction, then false negatives
 
 Do:
 1. In **Try it → Evaluate, then classify if accuracy is high enough**, leave the minimum at **98** and click it (attaches `labeled_eval.csv`, 500 labeled rows). The message reads: `Evaluate the model on the attached labeled file. If the accuracy is at least 98%, classify the built-in example record example:malware_example; otherwise do not classify it and tell me why.` Send.
@@ -94,21 +102,21 @@ Say: "get_result with outcome false_negative on the stored evaluation, without r
 
 If time allows, the withheld branch live: `Evaluate the same labeled file again with a minimum accuracy of 99%. If it is met, classify example:malware_example; otherwise do not classify it and tell me why.` Say: "Accuracy 0.982 is below 0.99, so there is no predict_record call, and the reply quotes both numbers." Otherwise say: "The withheld branch, where the minimum isn't met and no prediction is made, is scenario 4 of the recorded agent evaluation," and show its row in `agent-evaluation.md`.
 
-### 7:10–7:40 Error handling
+### 7:40–8:05 Error handling
 
 Do: click **Try it → Classify a file with invalid rows** (`batch_with_invalid_rows.csv`, 30 rows). Send.
 
 Say: "Five rows have broken cells: a blank number, text in a numeric column, a decimal in an integer column. They are kept, counted as invalid with the reason, and not dropped: expected 14 malware, 11 goodware, 5 invalid. The rows' reasons are in the result table."
 
-If time allows: point to the injected tool failure (scenario 9) and the missing-labels case (scenario 7) in `agent-evaluation.md`, where the app's failure notice is recorded. Say: "After an internal tool failure the agent may retry the same call once. Either way the status stays tool_error, the app's notice is shown, and the reply has to say that the first attempt failed; scenario 9 records which of the two happened."
+If time allows: point to the injected tool failure (scenario 9) and the missing-labels case (scenario 7) in `agent-evaluation.md`. Say: "After an internal tool failure the agent may retry the same call once. Either way the status stays tool_error, the app's notice is shown, and the reply has to say that the first attempt failed; scenario 9 records which of the two happened. For a file without labels the agent normally declines without calling a tool, because the file information shows there is no Label column; that is what happened in scenario 7, so no notice was shown. If it does call evaluate_labeled, the tool returns missing_label and the app shows a failure notice; that path is covered by the automated test test_missing_labels in tests/test_web_chat.py."
 
-### 7:40–8:10 Agent evaluation results
+### 8:05–8:30 Agent evaluation results
 
 Show: `agent-evaluation.md`, results table.
 
 Say: "Separately from the mocked tests, I ran ten scenarios against the deployed app with the real model: the three tasks, both conditional outcomes, follow-ups, invalid input, missing labels, a single-class file, an injected tool failure, and an ambiguous request where the agent has to ask for the minimum accuracy. Code checks each one: which tools were called, with which arguments and in which step, and whether every number in the reply matches the tool output. On the deployed build all passed: 10/10 scenarios and 91/91 checks, with Claude Sonnet 5.5 on 19 December. In the failure scenario the agent retried once and said that the first attempt had failed. This wasn't the first attempt: trial runs on a local instance found three problems, a check that was too strict, an invalid-row preview that was too short, and an unplanned retry, and those were fixed before this run."
 
-### 8:10–9:05 Tests, CI gate and smoke test
+### 8:30–9:20 Tests, CI gate and smoke test
 
 Show, in order:
 1. In the terminal, run `make test` live (about 30 seconds; all tests pass).
@@ -120,7 +128,7 @@ Show, in order:
 4. The smoke job's summary table, and `curl -s <base>/health` in the terminal showing the deployed commit and model version.
    Say: "After each deploy the smoke test checks /health reports the new commit, that the access gate is on, and that a real prediction works."
 
-### 9:05–9:20 Close
+### 9:20–9:35 Close
 
 Say: "To sum up: seven models compared with group-aware cross-validation, XGBoost selected and scored once on the hold-out at AUC 0.99742, and an agent that runs that model through four tools, with every number computed in code. The repository README has a table mapping each requirement to where it's met."
 
@@ -133,11 +141,11 @@ Say: "To sum up: seven models compared with group-aware cross-validation, XGBoos
 | AUC and accuracy of the bottom two models by 10-fold CV (Logistic Regression, Decision Tree) | 1:45–2:55 |
 | Selected production model and its hold-out AUC and accuracy | 2:55–3:25 |
 | Overall agent and ML system architecture | 3:25–4:25 |
-| Demo: single-record classification, the model-tool call (name, arguments, response), follow-up question | 4:25–5:10 |
-| Demo: batch CSV classification, per-record results, follow-up question | 5:10–6:00 |
-| Demo: labeled evaluation with AUC, accuracy and confusion matrix, then prediction or withheld prediction by the accuracy threshold, then a false-negative question | 6:00–7:10 |
-| At least one invalid-input or error-handling case | 7:10–7:40 |
-| Concise explanation of agent evaluation results | 7:40–8:10 |
-| Automated tests (run live), evidence that CI/CD gates deployment on tests, post-deployment smoke-test result | 8:10–9:05 |
-| Explain tool names, tool-call arguments and final response for each task | 4:25–7:40 (activity record) |
-| Length 8–10 minutes | 9:20 planned, with the "if time allows" lines as optional extras; seven live agent turns |
+| Demo: single-record classification, the model-tool call (name, arguments, response), follow-up questions | 4:25–5:25 |
+| Demo: batch CSV classification, per-record results, follow-up questions | 5:25–6:30 |
+| Demo: labeled evaluation with AUC, accuracy and confusion matrix, then prediction or withheld prediction by the accuracy threshold, then a false-negative question | 6:30–7:40 |
+| At least one invalid-input or error-handling case | 7:40–8:05 |
+| Concise explanation of agent evaluation results | 8:05–8:30 |
+| Automated tests (run live), evidence that CI/CD gates deployment on tests, post-deployment smoke-test result | 8:30–9:20 |
+| Explain tool names, tool-call arguments and final response for each task | 4:25–8:05 (activity record) |
+| Length 8–10 minutes | 9:35 planned, with the "if time allows" lines as optional extras; nine live agent turns |

@@ -36,6 +36,8 @@ Expected values come from the tool output and, where it is cheap, from the sampl
 
 All ten scenarios passed: 10/10 scenarios and 91/91 checks, in one run against the deployed app on build `2186e85` with `claude-sonnet-5-5`. The table below is generated from `reports/agent_eval.json` by `scripts/render_agent_eval.py` (and checked by `scripts/check_docs.py`), so it always matches the report. For each scenario it gives the expected behaviour, the tools actually called with their model step, arguments and status, the turn status, the number of checks passed, the scenario's wall-clock time and the judgement. Each check's detail (what was compared) is in the JSON.
 
+**Build evaluated.** The run used build `2186e85` (recorded as `build_commit` in `reports/agent_eval.json`, read from `/health` at the time of the run); commits after it change documentation, the environment template (`.env.example`), the evaluation report, evidence files and screenshots, the docs-check and report-rendering scripts (`scripts/check_docs.py`, `scripts/render_agent_eval.py`), one docs test file and a comment in the CI workflow file, but no application code (`git diff 2186e85..HEAD -- src` is empty). So if `/health` reports a later commit, that build serves the same application code that was evaluated.
+
 <!-- BEGIN generated:agent_eval (scripts/render_agent_eval.py) -->
 
 | Run | Value |

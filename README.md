@@ -14,7 +14,7 @@ This repository holds a machine-learning model that classifies Windows PE files 
 
 **Demo video: to be added** (the narrated video is recorded last; its link goes here). <!-- PENDING:video_link -->
 
-Live app: https://goodware-agent.onrender.com (the access link is in [deployed.md](deployed.md#live-url)). Source: [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware) (public).
+Live app: https://goodware-agent.onrender.com (the access link is in [deployed.md](deployed.md#live-url)). Source: [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware) (public). No API keys or provider credentials are in the repository or its history; the shared demo access token in `deployed.md` is published deliberately so that graders can open the app, is bounded by the rate limits and the daily AI-model call cap, and is rotated after grading.
 
 ## Results at a glance
 
@@ -281,7 +281,7 @@ Taken from the deployed app (build `2186e85`) on 2026-12-19, using the **Try it*
 | [Batch follow-up](docs/screenshots/03-batch-with-follow-up.png) | After a 200-row batch, "List the first 10 rows predicted malware." answered from the stored result with `get_result` |
 | [Conditional: evaluation](docs/screenshots/04a-conditional-met-evaluation-card.png) | Labeled evaluation card (accuracy 98.20%, AUC, confusion matrix, minimum 98% met) and the prediction that followed |
 | [Conditional: steps](docs/screenshots/04b-conditional-met-steps.png) | Activity record: `evaluate_labeled` at step 1, `predict_record` at step 2 |
-| [Conditional: withheld](docs/screenshots/05-conditional-withheld.png) | Minimum 99% not met: no prediction, and the reply says why |
+| [Conditional: withheld](docs/screenshots/05-conditional-withheld.png) | Minimum 99% not met: the reply says why no prediction was made, the evaluation card shows the minimum not met, and the open activity record lists only `evaluate_labeled` (no `predict_record`) |
 | [Invalid rows](docs/screenshots/06-invalid-rows.png) | `batch_with_invalid_rows.csv`: 14 malware, 11 goodware, 5 invalid rows listed with reasons |
 | [Result page](docs/screenshots/07-results-page.png) | `/results/<id>` for the batch: counts, filters, per-row table, CSV download |
 

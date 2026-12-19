@@ -6,7 +6,7 @@ This page gives the live URL of the malware/goodware agent, what to expect when 
 
 **[https://goodware-agent.onrender.com/?access=IpdTNF28U2K5fza2_-EqG1CMhsv7aSH9u6RxgvCImxU](https://goodware-agent.onrender.com/?access=IpdTNF28U2K5fza2_-EqG1CMhsv7aSH9u6RxgvCImxU)**
 
-The link carries a shared access token (`?access=…`). Open it once: the app sets a cookie and removes the token from the address bar, so later visits to the same host work without it. Opening the bare host, https://goodware-agent.onrender.com/, without the token shows an "Access key required" page (HTTP 401) where the token can be pasted instead. No personal API key is needed; the AI model's key is a server-side secret.
+The link carries a shared access token (`?access=…`). Open it once: the app sets a cookie and removes the token from the address bar, so later visits to the same host work without it. Opening the bare host, https://goodware-agent.onrender.com/, without the token shows an "Access key required" page (HTTP 401) where the token can be pasted instead. No personal API key is needed; the AI model's key is a server-side secret. The access token is published here deliberately so that graders can open the app: it is a shared demo token, not a provider credential, its use is bounded by the rate limits and the daily AI-model call cap below, and it is rotated after grading. No API keys or provider credentials are in the repository or its history.
 
 | Item | Value |
 |---|---|
@@ -14,7 +14,7 @@ The link carries a shared access token (`?access=…`). Open it once: the app se
 | Health check | `/health` on the same host (open, no token): status, model version, threshold and the deployed git commit |
 | Production model | `goodware-xgboost-2026.12.19-c8f5146d` (XGBoost, threshold 0.5) |
 | AI model | Claude Sonnet 5.5 (`claude-sonnet-5-5`), effort `medium` |
-| Deployed build | `2186e85` (`/health → git_commit`), the build the [agent evaluation](agent-evaluation.md) ran against |
+| Evaluated build | `2186e85`, the build the [agent evaluation](agent-evaluation.md) ran against (`build_commit` in `reports/agent_eval.json`). Later commits change only documentation, the environment template, the evaluation report, evidence, the docs-check and report-rendering scripts, one docs test file and a workflow comment, not application code (`git diff 2186e85..HEAD -- src` is empty), so a later commit reported by `/health → git_commit` serves the same application code |
 | Source | Public repository [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware), branch `main` |
 | Deploys | Only from the CI `deploy` job after lint, tests and the container check pass; Render auto-deploy is off. Evidence that a failing commit was not deployed: [docs/evidence/ci-gate.md](docs/evidence/ci-gate.md) |
 
@@ -76,7 +76,7 @@ To enter your own record, use **Paste a record** (a JSON object with the 27 inpu
 ### Error handling
 
 - **Invalid rows**: click **Classify a file with invalid rows** (`batch_with_invalid_rows.csv`). Five rows have broken cells; the reply and the result page list them as invalid with the reason, and they are counted, not dropped.
-- **Missing labels**: click **Evaluate a file without labels** (`unlabeled_for_eval.csv`). The tool returns `missing_label`, the app shows a failure notice, and the agent asks for a labeled file instead of inventing metrics.
+- **Missing labels**: click **Evaluate a file without labels** (`unlabeled_for_eval.csv`). The agent normally declines without calling a tool: the file information it is given shows there is no `Label` column, so it says so and asks for a labeled file (or offers to classify the rows) instead of inventing metrics. In the live evaluation (scenario 7 of [agent-evaluation.md](agent-evaluation.md)) it made no tool call and no notice was shown. If it does call `evaluate_labeled`, the tool returns `missing_label` and the app shows a failure notice; that path is covered by the automated test `tests/test_web_chat.py::test_missing_labels`.
 - **Tool failure**: not reachable from the page (the fault switch needs the admin token); it is scenario 9 of [agent-evaluation.md](agent-evaluation.md). After an internal tool failure the agent may retry the same call once. The turn status stays `tool_error`, the app's failure notice is shown, and the reply says the first attempt failed and, if the retry worked, that the result comes from the retry.
 - **Single class**: click **Evaluate a single-class file** (`labeled_single_class.csv`, malware only). AUC is reported as undefined with the reason; accuracy and the confusion matrix are still given.
 - **Wrong file type**: attach any non-CSV file; the upload is refused with a clear message.
