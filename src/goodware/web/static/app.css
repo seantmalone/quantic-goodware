@@ -269,6 +269,7 @@ table.data td.cell-reason { white-space: normal; min-width: 16rem; max-width: 42
 .act-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .act-seq { color: var(--faint); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .act-tool { font-family: var(--mono); font-weight: 700; font-size: 0.86rem; }
+.act-step { color: var(--faint); font-size: 0.75rem; border: 1px solid var(--border); border-radius: 999px; padding: 0 0.4rem; }
 .act-ms { color: var(--faint); font-size: 0.78rem; margin-left: auto; font-variant-numeric: tabular-nums; }
 .act-grid { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.15rem 0.6rem; margin-top: 0.3rem; font-size: 0.82rem; }
 .act-grid dt { color: var(--muted); }

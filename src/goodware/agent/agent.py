@@ -9,6 +9,19 @@ One call to :meth:`Agent.run_turn` handles one user message:
    in order and all results go back in ONE user message), append, and call the model again;
 3. stop when the model stops asking for tools, or on a limit or failure.
 
+Each model response is one *step*; every activity entry records its ``model_step``, the
+1-based index of the model response (model call) within the turn that asked for the call.
+
+Separate step for conditional tasks: if one model response asks for ``evaluate_labeled``
+together with ``predict_record`` or ``predict_batch``, the evaluation runs and the
+prediction call(s) are not run. Each gets the coded error ``same_step_as_evaluation``,
+telling the model to read the evaluation first and, if the user's condition is met (or
+there was none), to request the prediction in its next step. A refused call is recorded
+in the activity with status ``refused``; it does not count towards the tool-call limit and
+it does not make the turn a ``tool_error``, because nothing failed: the app held the call
+back on purpose and the model can recover in the same turn. If no prediction call follows
+later in the turn, a code-written notice says that the held-back prediction was not run.
+
 Status precedence: ``capped`` / ``model_error`` > ``tool_error`` > ``limit_reached`` > ``ok``.
 Notices are written by code, never by the model, so a failed tool call is always visible.
 The history saved at the end is always valid for the next request: every ``tool_use`` has
@@ -49,6 +62,13 @@ KEY_FIELDS = {
     ],
     "get_result": ["filters", "total_matches", "returned"],
 }  # fmt: skip
+PREDICTION_TOOLS = frozenset({"predict_record", "predict_batch"})
+SAME_STEP_CODE = "same_step_as_evaluation"
+SAME_STEP_MESSAGE = (
+    "Not run: this prediction was requested in the same step as evaluate_labeled. Read the "
+    "evaluation result first; if the user's condition is met (or the user gave no condition), "
+    "request the prediction in your next step."
+)
 
 
 @dataclass
@@ -64,8 +84,9 @@ class ActivityEntry:
     seq: int
     tool: str
     arguments: Any
-    status: str  # ok | error | skipped
+    status: str  # ok | error | skipped | refused
     duration_ms: int
+    model_step: int = 0  # 1-based index of the model response that asked for this call
     result_id: str | None = None
     key_results: dict[str, Any] | None = None
     error: dict[str, str] | None = None
@@ -105,6 +126,8 @@ class _TurnState:
     results: list[dict[str, Any]] = field(default_factory=list)
     failures: list[ActivityEntry] = field(default_factory=list)
     skipped: int = 0
+    refused: int = 0
+    predicted_after_refusal: bool = False
     tool_calls: int = 0
     model_calls: int = 0
     limit_hit: bool = False
@@ -288,6 +311,7 @@ class Agent:
                     arguments=truncate_args(tu.get("input")),
                     status="skipped",
                     duration_ms=0,
+                    model_step=state.model_calls,
                     error={"code": "tool_call_limit", "message": "Not run: tool-call limit."},
                 )
             )
@@ -309,9 +333,37 @@ class Agent:
             )
         return out
 
+    def _refuse(self, state: _TurnState, tu: dict) -> dict:
+        """Hold back a prediction asked for in the same step as evaluate_labeled."""
+        state.refused += 1
+        error = {"code": SAME_STEP_CODE, "message": SAME_STEP_MESSAGE}
+        state.activity.append(
+            ActivityEntry(
+                seq=len(state.activity) + 1,
+                tool=tu["name"],
+                arguments=truncate_args(tu.get("input")),
+                status="refused",
+                duration_ms=0,
+                model_step=state.model_calls,
+                error=error,
+            )
+        )
+        return {
+            "type": "tool_result",
+            "tool_use_id": tu["id"],
+            "content": json.dumps({"ok": False, "error": error}),
+            "is_error": True,
+        }
+
     def _run_tools(self, session_id: str, state: _TurnState, tool_uses: list[dict]) -> list[dict]:
         results = []
+        with_evaluation = any(tu["name"] == "evaluate_labeled" for tu in tool_uses)
         for tu in tool_uses:
+            if with_evaluation and tu["name"] in PREDICTION_TOOLS:
+                results.append(self._refuse(state, tu))
+                continue
+            if state.refused and tu["name"] in PREDICTION_TOOLS:
+                state.predicted_after_refusal = True
             if state.tool_calls >= self.config.max_tool_calls_per_turn:
                 state.limit_hit = True
                 results.extend(self._skip_results(state, [tu]))
@@ -324,6 +376,7 @@ class Agent:
                 arguments=truncate_args(tu.get("input")),
                 status="ok" if outcome.ok else "error",
                 duration_ms=outcome.duration_ms,
+                model_step=state.model_calls,
                 result_id=outcome.result_id,
                 key_results=(
                     {
@@ -371,6 +424,12 @@ class Agent:
             notices.append(
                 f"Stopped after {self.config.max_tool_calls_per_turn} tool calls (the per-message "
                 f"limit); {state.skipped} requested call(s) were not run."
+            )
+        if state.refused and not state.predicted_after_refusal:
+            notices.append(
+                "A prediction requested in the same step as evaluate_labeled was not run "
+                "(predictions must wait for the evaluation result), and it was not requested "
+                "again in a later step."
             )
         if state.capped:
             notices.append(

@@ -104,6 +104,7 @@ def test_labeled_evaluation_end_to_end_with_prediction_permitted(world):
 
     assert turn["status"] == "ok"
     assert [a["tool"] for a in turn["activity"]] == ["evaluate_labeled", "predict_record"]
+    assert [a["model_step"] for a in turn["activity"]] == [1, 2]  # /api/chat JSON carries it
     evaluation = turn["results"][0]["result"]
     assert evaluation["accuracy"] == 0.9
     assert evaluation["min_accuracy"] == 0.9

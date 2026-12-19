@@ -431,7 +431,7 @@
   }
 
   function activityItem(a) {
-    var statusClass = a.status === "ok" ? "pill-ok" : a.status === "skipped" ? "pill-warn" : "pill-bad";
+    var statusClass = a.status === "ok" ? "pill-ok" : (a.status === "skipped" || a.status === "refused") ? "pill-warn" : "pill-bad";
     var grid = el("dl", { class: "act-grid" + (a.status === "ok" ? "" : " act-error") });
     grid.appendChild(el("dt", { text: "Arguments" }));
     grid.appendChild(el("dd", { text: JSON.stringify(a.arguments === undefined ? {} : a.arguments, null, 0) }));
@@ -453,6 +453,7 @@
       el("div", { class: "act-head" },
         el("span", { class: "act-seq", text: a.seq + "." }),
         el("span", { class: "act-tool", text: a.tool }),
+        a.model_step ? el("span", { class: "act-step", text: "step " + a.model_step }) : null,
         el("span", { class: "pill " + statusClass, text: a.status }),
         el("span", { class: "act-ms", text: a.duration_ms + " ms" })),
       grid);
@@ -474,7 +475,7 @@
       el("p", { class: "msg-label", text: "Assistant" }),
       status ? el("span", { class: "pill " + status[1], text: status[0] }) : null));
     if (turn.notices && turn.notices.length) {
-      var warnOnly = turn.status === "limit_reached" || turn.status === "capped";
+      var warnOnly = turn.status === "ok" || turn.status === "limit_reached" || turn.status === "capped";
       box.appendChild(el("ul", { class: "notices", "aria-label": "Application notices" }, turn.notices.map(function (n) {
         return el("li", { class: "notice" + (warnOnly ? " notice-warn" : "") },
           el("span", { class: "notice-kicker", text: "App notice" }), n);

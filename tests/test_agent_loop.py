@@ -163,6 +163,7 @@ def test_conditional_task_both_branches(world, minimum, expected_tools):
     result = agent.run_turn(sid, f"Evaluate and classify goodware_1 if accuracy >= {minimum}")
     assert tool_names(result) == expected_tools
     assert result.status == "ok"
+    assert [a.model_step for a in result.activity] == [1, 2][: len(expected_tools)]
     ev = result.activity[0].key_results
     assert ev["accuracy"] == 0.9 and ev["meets_min_accuracy"] is (len(expected_tools) == 2)
     if len(expected_tools) == 2:
@@ -172,6 +173,66 @@ def test_conditional_task_both_branches(world, minimum, expected_tools):
         assert "no prediction" in result.reply
         assert len(result.result_ids) == 1
         assert not any(r["tool"] == "predict_record" for r in result.results)
+    assert_history_valid(store, sid)
+
+
+@pytest.mark.parametrize("prediction", [
+    ("predict_record", {"record_ref": "example:goodware_1"}),
+    ("predict_batch", {"file_id": "FILE"}),
+])  # fmt: skip
+def test_prediction_in_same_step_as_evaluation_is_refused_then_recovered(world, prediction):
+    store, make, model = world
+    sid = new_session_id()
+    fid = upload(store, sid, make_rows([1] * 5 + [0] * 5, flip={0}))
+    name, args = prediction
+    args = {k: (fid if v == "FILE" else v) for k, v in args.items()}
+
+    def recover(messages):
+        evaluation, refused = last_tool_results(messages)
+        assert evaluation["ok"] and evaluation["meets_min_accuracy"] is True
+        assert refused["error"]["code"] == "same_step_as_evaluation"
+        assert "next step" in refused["error"]["message"]
+        return tool_calls((name, args))
+
+    agent, chat = make(
+        [
+            tool_calls(("evaluate_labeled", {"file_id": fid, "min_accuracy": 0.9}), (name, args)),
+            recover,
+            text_reply("Accuracy 0.9 meets 0.9; prediction made."),
+        ]
+    )
+    result = agent.run_turn(sid, "Evaluate and classify goodware_1 if accuracy >= 0.9")
+    assert [(a.tool, a.status, a.model_step) for a in result.activity] == [
+        ("evaluate_labeled", "ok", 1), (name, "refused", 1), (name, "ok", 2)
+    ]  # fmt: skip
+    refused = result.activity[1]
+    assert refused.error["code"] == "same_step_as_evaluation" and refused.result_id is None
+    # a held-back call followed by a correct retry is not a tool error and needs no notice
+    assert result.status == "ok" and result.notices == []
+    assert [r["tool"] for r in result.results] == ["evaluate_labeled", name]
+    refused_block = chat.calls[1]["messages"][-1]["content"][1]
+    assert refused_block["is_error"] is True
+    assert_history_valid(store, sid)
+
+
+def test_refused_prediction_not_requested_again_gets_a_notice(world):
+    store, make, _ = world
+    sid = new_session_id()
+    fid = upload(store, sid, make_rows([1] * 5 + [0] * 5, flip={0}))
+    agent, _ = make(
+        [
+            tool_calls(
+                ("evaluate_labeled", {"file_id": fid, "min_accuracy": 0.95}),
+                ("predict_record", {"record_ref": "example:goodware_1"}),
+            ),
+            text_reply("Accuracy 0.9 is below 0.95; no prediction was made."),
+        ]
+    )
+    result = agent.run_turn(sid, "Evaluate and classify goodware_1 if accuracy >= 0.95")
+    assert [a.status for a in result.activity] == ["ok", "refused"]
+    assert result.status == "ok"  # nothing failed: the app held the call back on purpose
+    assert len(result.notices) == 1 and "same step as evaluate_labeled" in result.notices[0]
+    assert not any(r["tool"] == "predict_record" for r in result.results)
     assert_history_valid(store, sid)
 
 
@@ -269,12 +330,15 @@ def test_parallel_tool_calls_return_in_one_message(world):
     f2 = upload(store, sid, make_rows([0, 0]), name="b.csv")
     agent, chat = make(
         [
-            tool_calls(("predict_batch", {"file_id": f1}), ("evaluate_labeled", {"file_id": f2})),
+            tool_calls(
+                ("evaluate_labeled", {"file_id": f1}), ("evaluate_labeled", {"file_id": f2})
+            ),
             text_reply("Both done."),
         ]
     )
-    result = agent.run_turn(sid, "Classify a.csv and evaluate b.csv")
-    assert tool_names(result) == ["predict_batch", "evaluate_labeled"]
+    result = agent.run_turn(sid, "Evaluate a.csv and b.csv")
+    assert tool_names(result) == ["evaluate_labeled", "evaluate_labeled"]
+    assert [a.model_step for a in result.activity] == [1, 1]
     asked = [b["id"] for b in chat.calls[1]["messages"][-2]["content"] if b["type"] == "tool_use"]
     answer = chat.calls[1]["messages"][-1]
     assert answer["role"] == "user"

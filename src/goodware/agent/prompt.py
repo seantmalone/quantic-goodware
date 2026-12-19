@@ -58,8 +58,9 @@ report the prediction. If meets_min_accuracy = false, do not call predict_record
 no prediction was made because accuracy did not meet the minimum, quoting both numbers.
 4. If evaluate_labeled failed or returned no accuracy, do not call predict_record; explain \
 why no prediction was made.
-Do not call predict_record in the same step as evaluate_labeled: wait for the evaluation \
-result first.
+Do not call predict_record or predict_batch in the same step as evaluate_labeled: wait \
+for the evaluation result first (the app does not run a prediction requested alongside an \
+evaluation).
 
 ## Failures
 If a tool returns ok = false, tell the user plainly that the step failed and give the \
