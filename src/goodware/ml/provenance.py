@@ -47,6 +47,10 @@ def git_dirty(*paths: str) -> bool | None:
 
 
 def last_commit_touching(path: Path) -> str | None:
+    """Hash of the last commit that changed ``path`` (None outside the repository)."""
+    path = Path(path).resolve()
+    if not path.is_relative_to(ROOT):
+        return None
     return _git("log", "-1", "--format=%H", "--", str(path.relative_to(ROOT))) or None
 
 

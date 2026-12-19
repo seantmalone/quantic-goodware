@@ -23,8 +23,11 @@ process (importing torch first and then fitting LightGBM/XGBoost aborts on macOS
 step, ``--jobs`` (default 10) CV fits run in parallel, each single-threaded, so threads never
 exceed the core count.
 
-Run time on the development machine (Apple M1 Max, 10 cores, 32 GB): about N hours for a
-full run (see reports/cv_results.json -> wall_clock for the measured per-step times).
+Run time on the development machine (Apple M1 Max, 10 cores, 32 GB): about 9 hours for a
+full run (32,200 s on 2026-12-19; CatBoost alone took 4.8 h, slowed by memory pressure, and
+XGBoost 1.6 h). Per-step times are in reports/cv_results.json -> wall_clock. Determinism: a
+repeated Decision Tree search and two fits of the selected XGBoost configuration reproduced
+their scores exactly; the feature-set exploration gave identical results in two runs.
 
 Usage::
 

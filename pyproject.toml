@@ -19,6 +19,10 @@ dependencies = [
     "pandas",
     "scikit-learn",
     "scipy",
+    # The production model is XGBoost (reports/selection.json). Same `xgboost` module; on Linux
+    # the -cpu wheel drops the ~250 MB NCCL/CUDA dependency.
+    "xgboost; sys_platform == 'darwin'",
+    "xgboost-cpu; sys_platform != 'darwin'",
 ]
 
 [project.optional-dependencies]
@@ -28,9 +32,6 @@ train = [
     "lightgbm",
     "matplotlib",
     "torch",  # CPU build: `make lock` resolves it against the PyTorch CPU index
-    # Same `xgboost` module; the -cpu wheel drops the ~250 MB NCCL/CUDA dependency on Linux.
-    "xgboost; sys_platform == 'darwin'",
-    "xgboost-cpu; sys_platform != 'darwin'",
 ]
 # Development tooling (requirements-dev.txt = runtime + train + dev).
 dev = [

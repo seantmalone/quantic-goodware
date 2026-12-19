@@ -47,14 +47,14 @@ SELECTION = REPORTS_DIR / "selection.json"
 HOLDOUT_REPORT = REPORTS_DIR / "holdout.json"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument(
         "--force",
         action="store_true",
         help="overwrite an existing reports/holdout.json (reproduction only)",
     )
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     if not SELECTION.exists():
         sys.exit(
@@ -147,8 +147,8 @@ def main() -> None:
     )
 
     # The reloaded artifact must give the same scores as the in-memory pipeline.
-    reloaded = load_production()
-    check = X_dev.sample(n=2000, random_state=SEED)
+    reloaded = load_production(MODELS_DIR / "production.joblib")
+    check = X_dev.sample(n=min(2000, len(X_dev)), random_state=SEED)
     max_diff = float(
         np.max(np.abs(reloaded.predict_proba(check) - pipeline.predict_proba(check)[:, 1]))
     )

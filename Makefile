@@ -2,6 +2,7 @@ PYTHON ?= python3.12
 VENV := .venv
 BIN := $(VENV)/bin
 PY := $(BIN)/python
+KEEP_AWAKE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
 TORCH_INDEX := https://download.pytorch.org/whl/cpu
 COMPILE := $(BIN)/uv pip compile pyproject.toml --universal --python-version 3.12 --quiet
 
@@ -45,9 +46,9 @@ eda:
 
 # Model development on data/dev.csv: feature-set exploration, seven searches, FirstSeenDate
 # comparison, selection -> reports/cv_results.json + reports/selection.json. Resumes from
-# reports/cv/*.json; TRAIN_ARGS=--fresh recomputes. About 75 minutes on an M1 Max (10 cores).
+# reports/cv/*.json; TRAIN_ARGS=--fresh recomputes. About 9 hours on an M1 Max (10 cores).
 train:
-	caffeinate -i $(PY) train.py $(TRAIN_ARGS) 2>/dev/null || $(PY) train.py $(TRAIN_ARGS)
+	$(KEEP_AWAKE) $(PY) train.py $(TRAIN_ARGS)
 
 # Refit the frozen selection on data/dev.csv, score data/holdout.csv once, write
 # reports/holdout.json and models/production.{joblib,json}. Refuses to overwrite an existing
