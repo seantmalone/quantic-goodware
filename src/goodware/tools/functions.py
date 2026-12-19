@@ -40,7 +40,7 @@ from .store import SessionStore, StoreError
 SCORE_NOTE = "malware_score is the model's P(malware) score, not a calibrated confidence."
 DOWNLOAD_PATH_TEMPLATE = "/results/{result_id}.csv"
 FIRST_ROWS = 5
-INVALID_PREVIEW = 3
+INVALID_PREVIEW = 10
 GET_RESULT_DEFAULT_LIMIT = 20
 GET_RESULT_MAX_LIMIT = 50
 GET_RESULT_MAX_BYTES = 6000
