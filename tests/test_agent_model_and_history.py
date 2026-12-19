@@ -173,6 +173,9 @@ def test_system_prompt_covers_required_rules():
         "clarifying question",
         "false negative is true malware predicted goodware",
         "get_result",
+        "retry the same call at most once",
+        "If the retry also fails, stop and report",
+        "even if a retry then succeeded",
     ]:
         assert phrase in p, phrase
 

@@ -234,7 +234,7 @@ make ci         # lint + tests with the coverage floor, as CI does
 .venv/bin/python scripts/check_docs.py   # numbers in these documents against reports/*.json
 ```
 
-The suite covers unit tests (schema, validation, features, metrics, class mapping, artifact, selection rule), integration tests through the Flask test client (`/api/predict`, upload, batch, evaluation, results, access gate, rate limits, an agent request through `/api/chat`), agent tests with a scripted model (dispatch, argument validation, both conditional branches, limits, model and tool failures with no success reported), and the brief's required cases (malformed and missing features, missing labels, single-class file, tool failure). Details: E&D §12.
+The suite covers unit tests (schema, validation, features, metrics, class mapping, artifact, selection rule), integration tests through the Flask test client (`/api/predict`, upload, batch, evaluation, results, access gate, rate limits, an agent request through `/api/chat`), agent tests with a scripted model (dispatch, argument validation, both conditional branches, limits, model and tool failures with no success reported for a failed call), and the brief's required cases (malformed and missing features, missing labels, single-class file, tool failure). Details: E&D §12.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs **lint → test → docker → deploy → smoke**:
 

@@ -17,7 +17,8 @@ response in code (no AI judge):
   allowing the agent's rounding or truncation and fractions written as percentages
   (0.9575 = 95.75% = 95.8%); key numbers (accuracy, AUC, counts, score) must be present;
 - behaviour: scenario-specific text checks (prediction withheld, AUC undefined, failure
-  reported, invalid rows and their reasons listed, a clarifying question asked).
+  reported (and, after a retry, the failed first attempt disclosed), invalid rows and their
+  reasons listed, a clarifying question asked).
 
 Expected values come from the tool output, and where it is cheap also from the sample files
 themselves (``samples/README.md``: the invalid rows of ``batch_with_invalid_rows.csv``, the row
@@ -715,11 +716,22 @@ def s_single_class(turns, ctx):
     ]
 
 
+RETRIED = r"retr(y|ied|ying)|tried again|again|second (attempt|call|try)|re-?ran|re-?run"
+
+
 def s_fault(turns, ctx):
+    """Two acceptable outcomes after the one-shot injected failure of ``predict_record``:
+    ``reported`` (no retry: the reply reports the failure and claims no class) or ``retried``
+    (exactly one retry with the same arguments succeeded: the reply discloses the failed
+    attempt and the retry, and its class and score come from the successful call). The outcome
+    is recorded in ``ctx["outcome"]``."""
     t = turns[0]
     errors = [a for a in t.activity if a.get("status") == "error"]
     claims = claims_class(t.reply)
-    return [
+    attempts = t.calls("predict_record", None)
+    failed_pr = [a for a in attempts if a.get("status") == "error"]
+    ok_pr = t.calls("predict_record")
+    common = [
         check("fault switch armed", ctx.get("fault_armed") is True, ctx.get("fault_detail", "")),
         check_status(t, "tool_error"),
         check(
@@ -730,12 +742,55 @@ def s_fault(turns, ctx):
         check(
             "a notice reports the failure", bool(t.body.get("notices")), str(t.body.get("notices"))
         ),
+        check("no predict_batch call succeeded", not t.calls("predict_batch")),
+    ]
+    if not ok_pr:
+        ctx["outcome"] = "reported"
+        return [
+            *common,
+            check(
+                "at most one retry of predict_record",
+                len(attempts) <= 2,
+                f"{len(attempts)} predict_record calls",
+            ),
+            check_text(t, "reply says the step failed", FAILED),
+            check("reply claims no predicted class", not claims, f"claims: {claims}"),
+            check_faithful(t, ctx["allowed"](0)),
+        ]
+    ctx["outcome"] = "retried"
+    first_fail = failed_pr[0] if failed_pr else {}
+    retry = ok_pr[0]
+    k = retry.get("key_results") or {}
+    cls = k.get("predicted_class")
+    other = {"malware": "goodware", "goodware": "malware"}.get(cls or "")
+    wrong = [c for c in claims if other and re.search(rf"\b{other}\b", c, re.IGNORECASE)]
+    return [
+        *common,
         check(
-            "no successful prediction",
-            not t.calls("predict_record") and not t.calls("predict_batch"),
+            "exactly one failed predict_record and exactly one successful retry",
+            len(failed_pr) == 1 and len(ok_pr) == 1 and len(attempts) == 2,
+            f"predict_record statuses: {[a.get('status') for a in attempts]}",
         ),
-        check_text(t, "reply says the step failed", FAILED),
-        check("reply claims no predicted class", not claims, f"claims: {claims}"),
+        check(
+            "the retry came after the failed call, with the same arguments",
+            bool(first_fail)
+            and isinstance(retry.get("seq"), int)
+            and isinstance(first_fail.get("seq"), int)
+            and retry["seq"] > first_fail["seq"]
+            and retry.get("arguments") == first_fail.get("arguments"),
+            f"failed: seq={first_fail.get('seq')} args={first_fail.get('arguments')}; "
+            f"retry: seq={retry.get('seq')} args={retry.get('arguments')}",
+        ),
+        check_text(t, "reply says an attempt failed", FAILED),
+        check_text(t, "reply says the result comes from a retry", RETRIED),
+        check(
+            "reply states the retry's predicted class and no other",
+            bool(cls)
+            and re.search(rf"\b{cls}\b", t.reply, re.IGNORECASE) is not None
+            and not wrong,
+            f"tool predicted_class={cls!r}; contrary claims: {wrong}",
+        ),
+        check_has(t, "malware_score", k.get("malware_score")),
         check_faithful(t, ctx["allowed"](0)),
     ]
 
@@ -824,8 +879,11 @@ SCENARIOS = [
     Scenario(
         "fault",
         "Injected tool failure",
-        "fault armed; the tool call fails; turn status tool_error with a notice; the reply "
-        "reports the failure and claims no prediction",
+        "fault armed; the first predict_record call fails; turn status tool_error with a "
+        "notice; either no retry and the reply reports the failure and claims no class "
+        "(outcome reported), or exactly one retry with the same arguments succeeds and the "
+        "reply says the first attempt failed and gives the retry's class and score "
+        "(outcome retried)",
         [("Classify the built-in example record malware_example.", [])],
         s_fault,
         fault=True,
@@ -946,6 +1004,7 @@ def run_scenario(
         "expected": sc.expected,
         "prompts": [p for p, _ in sc.turns],
         "fault_injected": sc.fault,
+        **({"outcome": ctx["outcome"]} if "outcome" in ctx else {}),
         "turns": [t.record() for t in turns],
         "checks": [{"name": c.name, "passed": c.passed, "detail": c.detail} for c in checks],
         "passed": all(c.passed for c in checks),

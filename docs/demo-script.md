@@ -100,7 +100,7 @@ Do: click **Try it → Classify a file with invalid rows** (`batch_with_invalid_
 
 Say: "Five rows have broken cells: a blank number, text in a numeric column, a decimal in an integer column. They are kept, counted as invalid with the reason, and not dropped: expected 14 malware, 11 goodware, 5 invalid. The rows' reasons are in the result table."
 
-If time allows: point to the injected tool failure (scenario 9) and the missing-labels case (scenario 7) in `agent-evaluation.md`, where the app's failure notice is recorded.
+If time allows: point to the injected tool failure (scenario 9) and the missing-labels case (scenario 7) in `agent-evaluation.md`, where the app's failure notice is recorded. Say: "After an internal tool failure the agent may retry the same call once. Either way the status stays tool_error, the app's notice is shown, and the reply has to say that the first attempt failed; scenario 9 records which of the two happened."
 
 ### 7:40–8:10 Agent evaluation results
 
@@ -112,7 +112,7 @@ Say: "Separately from the mocked tests, I ran ten scenarios against the deployed
 
 Show, in order:
 1. In the terminal, run `make test` live (about 25 seconds; all tests pass).
-   Say while it runs: "Unit tests for schema, validation, metrics and class mapping; integration tests through the Flask app; agent tests with a scripted model covering both conditional branches, the same-step refusal and a tool failure, asserting that no success is reported after a failure. CI also runs lint and a coverage floor of 87%."
+   Say while it runs: "Unit tests for schema, validation, metrics and class mapping; integration tests through the Flask app; agent tests with a scripted model covering both conditional branches, the same-step refusal and a tool failure, asserting that no success is reported for a failed call. CI also runs lint and a coverage floor of 87%."
 2. GitHub Actions, the green run: lint → test → docker → deploy → smoke.
    Say: "Deploy needs lint, test and the container check to pass for the same commit, and only runs on main."
 3. The deliberately failing run: a failed job and `deploy` and `smoke` skipped.

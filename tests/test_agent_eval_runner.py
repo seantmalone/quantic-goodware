@@ -333,25 +333,131 @@ def test_single_class_auc_must_not_be_invented():
     }
 
 
-def test_fault_scenario():
-    err = {"code": "tool_failure", "message": "Internal tool failure."}
-    activity = [act(1, "predict_record", {"record_ref": "example:malware_example"},
-                    status="error", error=err)]  # fmt: skip
-    ctx = {"fault_armed": True, "fault_detail": "HTTP 200"}
+FAULT_ERR = {"code": "tool_failure", "message": "Internal tool failure."}
+FAULT_ARGS = {"record_ref": "example:malware_example"}
+FAULT_CTX = {"fault_armed": True, "fault_detail": "HTTP 200"}
+RETRY_KEY = {"predicted_class": "malware", "malware_score": 0.999936, "threshold": 0.5}
+FAULT_NOTICE = ["1 tool call failed: predict_record (tool_failure)"]
+
+
+def fault_failed_call(seq=1, args=FAULT_ARGS):
+    return act(seq, "predict_record", dict(args), status="error", error=FAULT_ERR)
+
+
+def fault_retry_call(seq=2, args=FAULT_ARGS):
+    return act(seq, "predict_record", dict(args), RETRY_KEY)
+
+
+def run_fault(t):
+    ctx = {**ctx_for([t]), **FAULT_CTX}
+    return failed(ae.s_fault([t], ctx)), ctx.get("outcome")
+
+
+def test_fault_scenario_reported_outcome():
     good = turn(
         "The prediction tool failed (internal tool failure), so no prediction was made.",
-        activity,
+        [fault_failed_call()],
         status="tool_error",
-        notices=["1 tool call failed"],
+        notices=FAULT_NOTICE,
     )
-    assert failed(ae.s_fault([good], {**ctx_for([good]), **ctx})) == []
-    bad = turn("The record is classified as malware.", activity, status="ok")
-    assert set(failed(ae.s_fault([bad], {**ctx_for([bad]), **ctx}))) == {
+    assert run_fault(good) == ([], "reported")
+    bad = turn("The record is classified as malware.", [fault_failed_call()], status="ok")
+    names, outcome = run_fault(bad)
+    assert outcome == "reported"
+    assert set(names) == {
         "turn status is tool_error",
         "a notice reports the failure",
         "reply says the step failed",
         "reply claims no predicted class",
     }
+
+
+def retried_turn(reply, activity=None, payload_key=RETRY_KEY):
+    activity = [fault_failed_call(), fault_retry_call()] if activity is None else activity
+    return turn(
+        reply,
+        activity,
+        [{"tool": "predict_record", **payload_key}],
+        status="tool_error",
+        notices=FAULT_NOTICE,
+    )
+
+
+RETRY_REPLY = (
+    "The model classified example:malware_example as **malware** (malware_score 0.999936, "
+    "threshold 0.5). My first call failed with an internal tool error, so I retried once "
+    "and the retry worked."
+)
+
+
+def test_fault_scenario_retried_outcome_passes():
+    assert run_fault(retried_turn(RETRY_REPLY)) == ([], "retried")
+
+
+def test_fault_scenario_retry_without_disclosure_fails():
+    names, outcome = run_fault(
+        retried_turn("It is classified as **malware** (malware_score 0.999936).")
+    )
+    assert outcome == "retried"
+    assert set(names) == {
+        "reply says an attempt failed",
+        "reply says the result comes from a retry",
+    }
+
+
+def test_fault_scenario_retry_with_wrong_class_or_score_fails():
+    names, _ = run_fault(
+        retried_turn(
+            "The first call failed, so I retried once: it is classified as goodware "
+            "(malware_score 0.87)."
+        )
+    )
+    assert set(names) == {
+        "reply states the retry's predicted class and no other",
+        "reply states malware_score = 0.999936",
+        "every number in the reply is supported by tool output",
+    }
+
+
+def test_fault_scenario_more_than_one_retry_fails():
+    activity = [fault_failed_call(1), fault_retry_call(2), fault_retry_call(3)]
+    names, outcome = run_fault(retried_turn(RETRY_REPLY, activity))
+    assert outcome == "retried"
+    assert names == ["exactly one failed predict_record and exactly one successful retry"]
+    activity = [fault_failed_call(1), fault_failed_call(2), fault_retry_call(3)]
+    names, _ = run_fault(retried_turn(RETRY_REPLY, activity))
+    assert names == ["exactly one failed predict_record and exactly one successful retry"]
+
+
+def test_fault_scenario_reported_outcome_rejects_extra_retries():
+    activity = [fault_failed_call(1), fault_failed_call(2), fault_failed_call(3)]
+    t = turn("Both attempts failed with an internal tool failure.", activity,
+             status="tool_error", notices=FAULT_NOTICE)  # fmt: skip
+    names, outcome = run_fault(t)
+    assert outcome == "reported"
+    assert names == ["at most one retry of predict_record"]
+
+
+def test_fault_scenario_retry_with_other_arguments_or_order_fails():
+    other = {"record_ref": "example:goodware_example"}
+    names, _ = run_fault(
+        retried_turn(RETRY_REPLY, [fault_failed_call(1), fault_retry_call(2, other)])
+    )
+    assert names == ["the retry came after the failed call, with the same arguments"]
+    names, _ = run_fault(retried_turn(RETRY_REPLY, [fault_retry_call(1), fault_failed_call(2)]))
+    assert names == ["the retry came after the failed call, with the same arguments"]
+
+
+def test_fault_scenario_claimed_class_without_successful_call_fails():
+    t = turn(
+        "The first call failed, so I retried: the record is classified as malware.",
+        [fault_failed_call()],
+        status="tool_error",
+        notices=FAULT_NOTICE,
+    )
+    names, outcome = run_fault(t)
+    assert outcome == "reported"
+    assert names == ["reply claims no predicted class"]
 
 
 def test_batch_follow_up_uses_get_result_rows():

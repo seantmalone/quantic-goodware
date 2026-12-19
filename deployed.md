@@ -75,6 +75,7 @@ To enter your own record, use **Paste a record** (a JSON object with the 27 inpu
 
 - **Invalid rows**: click **Classify a file with invalid rows** (`batch_with_invalid_rows.csv`). Five rows have broken cells; the reply and the result page list them as invalid with the reason, and they are counted, not dropped.
 - **Missing labels**: click **Evaluate a file without labels** (`unlabeled_for_eval.csv`). The tool returns `missing_label`, the app shows a failure notice, and the agent asks for a labeled file instead of inventing metrics.
+- **Tool failure**: not reachable from the page (the fault switch needs the admin token); it is scenario 9 of [agent-evaluation.md](agent-evaluation.md). After an internal tool failure the agent may retry the same call once. The turn status stays `tool_error`, the app's failure notice is shown, and the reply says the first attempt failed and, if the retry worked, that the result comes from the retry.
 - **Single class**: click **Evaluate a single-class file** (`labeled_single_class.csv`, malware only). AUC is reported as undefined with the reason; accuracy and the confusion matrix are still given.
 - **Wrong file type**: attach any non-CSV file; the upload is refused with a clear message.
 
