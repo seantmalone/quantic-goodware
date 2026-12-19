@@ -28,6 +28,7 @@ from goodware.data.validation import (
     FileValidationError,
     RecordValidationError,
     ValidatedFile,
+    display_identifier,
     validate_csv,
     validate_record,
 )
@@ -203,7 +204,7 @@ def predict_record(
     payload = {
         "tool": "predict_record",
         "source": source,
-        "sha1": str(features.iloc[0]["SHA1"]),
+        "sha1": display_identifier(features.iloc[0]["SHA1"]),
         "predicted_class": CLASS_NAMES[code],
         "predicted_code": code,
         "malware_score": _score(scores[0]),

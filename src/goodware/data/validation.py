@@ -22,6 +22,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -86,8 +87,17 @@ class ValidatedFile:
 
     def sha1(self, position: int) -> str:
         if GROUP_KEY in self.raw.columns:
-            return str(self.raw.iloc[position][GROUP_KEY])
+            return display_identifier(self.raw.iloc[position][GROUP_KEY])
         return ""
+
+
+def display_identifier(value: object, limit: int = 64) -> str:
+    """A row identifier safe to echo: letters and digits only, at most ``limit`` chars.
+
+    SHA1 values are 40 hex digits; anything else in an uploaded SHA1 cell (for example text
+    meant as instructions to the AI model) is stripped before it appears in tool output.
+    """
+    return re.sub(r"[^0-9A-Za-z]", "", str(value))[:limit]
 
 
 def _short(value: str) -> str:
