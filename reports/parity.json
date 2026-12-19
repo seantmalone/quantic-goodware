@@ -1,0 +1,60 @@
+{
+  "ok": true,
+  "platform": "Linux-6.12.76-linuxkit-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "python": "3.12.16",
+  "model_version": "goodware-xgboost-2026.12.19-c8f5146d",
+  "rows_scored": 10037,
+  "auc": 0.9974160947054408,
+  "expected_auc": 0.9974160947054408,
+  "auc_abs_diff": 0.0,
+  "auc_tolerance": 1e-06,
+  "accuracy": 0.9766862608349108,
+  "expected_accuracy": 0.9766862608349108,
+  "confusion_matrix": {
+    "rows": "true class",
+    "columns": "predicted class",
+    "labels": [
+      "goodware",
+      "malware"
+    ],
+    "matrix": [
+      [
+        4177,
+        47
+      ],
+      [
+        187,
+        5626
+      ]
+    ]
+  },
+  "confusion_matrix_equal": true,
+  "sum_of_scores_abs_diff": 0.00012741415594064165,
+  "timings_s": {
+    "import": 1.52,
+    "load_artifact": 0.2,
+    "predict_holdout": 1.7
+  },
+  "peak_rss_mb": {
+    "after_imports": 183.0,
+    "after_loading_artifact": 223.0,
+    "after_parsing_holdout_csv": 318.5,
+    "after_predicting_holdout": 321.3
+  },
+  "library_versions": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "joblib": "1.6.0",
+    "xgboost-cpu": "3.4.1"
+  },
+  "torch_installed": false,
+  "container": {
+    "image": "python:3.12-slim",
+    "platform": "linux/amd64",
+    "wall_clock_s": 39.7
+  },
+  "installed": "requirements.txt + this package (pip install --no-deps); nothing else"
+}

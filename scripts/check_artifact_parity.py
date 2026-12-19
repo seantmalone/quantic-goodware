@@ -103,7 +103,7 @@ def inside(repo: Path) -> dict:
         "library_versions": {
             name: md.version(name)
             for name in ("numpy", "pandas", "scipy", "scikit-learn", "joblib")
-            + tuple(n for n in ("lightgbm", "xgboost", "catboost") if _installed(n))
+            + tuple(n for n in ("lightgbm", "xgboost", "xgboost-cpu", "catboost") if _installed(n))
         },
         "torch_installed": _installed("torch"),
     }
