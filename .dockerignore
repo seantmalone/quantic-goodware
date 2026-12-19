@@ -1,0 +1,13 @@
+# Allow-list: the image needs only these paths (see Dockerfile).
+*
+!requirements.txt
+!gunicorn.conf.py
+!wsgi.py
+!src/
+!models/
+!samples/
+!docker/
+
+**/__pycache__
+**/*.py[cod]
+src/*.egg-info

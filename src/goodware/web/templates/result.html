@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Goodware · result {{ result_id }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">← Back to the chat</a></nav>
+
+<div class="result-head">
+  <div>
+    <p class="eyebrow">
+      {% if kind == "batch" %}Batch prediction{% elif kind == "evaluation" %}Labeled evaluation{% elif kind == "prediction" %}Single-record prediction{% else %}Result{% endif %}
+    </p>
+    <h1>Result <code>{{ result_id }}</code></h1>
+    <p class="muted">
+      {% if summary.filename %}File “{{ summary.filename }}” ({{ summary.file_id }}) · {% endif %}model {{ summary.model_version }} · threshold {{ summary.threshold }}{% if created_at %} · {{ created_at|ts }}{% endif %}
+    </p>
+  </div>
+  <a class="btn btn-secondary" href="/results/{{ result_id }}.csv" download>Download CSV</a>
+</div>
+
+{% if kind == "prediction" %}
+<section class="card card-wide" aria-label="Prediction">
+  <dl class="facts">
+    <div><dt>Predicted class</dt><dd><span class="badge badge-{{ summary.predicted_class }}">{{ summary.predicted_class }}</span></dd></div>
+    <div><dt>Model score <small>(not a calibrated confidence)</small></dt><dd class="num">{{ summary.malware_score }}</dd></div>
+    <div><dt>Threshold</dt><dd class="num">{{ summary.threshold }}</dd></div>
+    <div><dt>Model version</dt><dd>{{ summary.model_version }}</dd></div>
+    <div><dt>Source</dt><dd>{{ summary.source }}</dd></div>
+    <div><dt>SHA1</dt><dd class="mono wrap">{{ summary.sha1 or "—" }}</dd></div>
+  </dl>
+  <p class="fine">{{ summary.note }}</p>
+</section>
+{% endif %}
+
+{% if kind == "batch" %}
+<section class="stats" aria-label="Summary counts">
+  <div class="stat"><span class="stat-value">{{ summary.counts.total }}</span><span class="stat-label">rows</span></div>
+  <div class="stat stat-malware"><span class="stat-value">{{ summary.counts.malware }}</span><span class="stat-label">predicted malware</span></div>
+  <div class="stat stat-goodware"><span class="stat-value">{{ summary.counts.goodware }}</span><span class="stat-label">predicted goodware</span></div>
+  <div class="stat stat-invalid"><span class="stat-value">{{ summary.counts.invalid }}</span><span class="stat-label">invalid</span></div>
+</section>
+<p class="fine">{{ summary.invalid_row_handling }}{% if summary.label_note %} {{ summary.label_note }}{% endif %}</p>
+{% endif %}
+
+{% if kind == "evaluation" %}
+<section class="eval-grid" aria-label="Metrics">
+  <div class="card">
+    <h2>Metrics</h2>
+    <dl class="facts">
+      <div><dt>Rows evaluated</dt><dd class="num">{{ summary.samples.evaluated }} of {{ summary.samples.total }}{% if summary.samples.invalid %} ({{ summary.samples.invalid }} invalid){% endif %}</dd></div>
+      <div><dt>True classes</dt><dd>{{ summary.true_class_counts.goodware }} goodware · {{ summary.true_class_counts.malware }} malware</dd></div>
+      <div><dt>Accuracy</dt><dd class="num">{{ summary.accuracy|pct }} <span class="muted">({{ summary.correct }} / {{ summary.samples.evaluated }})</span></dd></div>
+      <div><dt>AUC</dt><dd class="num">{% if summary.auc is not none %}{{ "%.4f"|format(summary.auc) }}{% else %}<span class="muted">undefined</span>{% endif %}</dd></div>
+      {% if summary.min_accuracy is defined %}
+      <div><dt>Minimum accuracy</dt><dd>{{ summary.min_accuracy|pct }} ·
+        {% if summary.meets_min_accuracy %}<span class="pill pill-ok">met</span>{% else %}<span class="pill pill-bad">not met</span>{% endif %}</dd></div>
+      {% endif %}
+      <div><dt>Class mapping</dt><dd>0 = goodware, 1 = malware (positive class)</dd></div>
+    </dl>
+    {% if summary.auc_undefined_reason %}<p class="fine">{{ summary.auc_undefined_reason }}</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Confusion matrix</h2>
+    <table class="cm">
+      <caption class="visually-hidden">Rows are the true class, columns the predicted class</caption>
+      <thead>
+        <tr><td class="cm-corner">True ↓ / Predicted →</td><th scope="col">goodware</th><th scope="col">malware</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">goodware</th><td class="cm-ok"><span class="cm-n">{{ summary.tn }}</span><span class="cm-k">TN</span></td><td class="cm-bad"><span class="cm-n">{{ summary.fp }}</span><span class="cm-k">FP</span></td></tr>
+        <tr><th scope="row">malware</th><td class="cm-bad"><span class="cm-n">{{ summary.fn }}</span><span class="cm-k">FN</span></td><td class="cm-ok"><span class="cm-n">{{ summary.tp }}</span><span class="cm-k">TP</span></td></tr>
+      </tbody>
+    </table>
+    <p class="fine">False negative = true malware predicted goodware. False positive = true goodware predicted malware.</p>
+  </div>
+</section>
+{% endif %}
+
+{% if filters or kind != "prediction" %}
+<section class="table-section" aria-label="Per-row results">
+  {% if filters %}
+  <nav class="filters" aria-label="Filter rows">
+    {% for key, label, rule in filters %}
+    <a href="?show={{ key }}" class="filter{% if key == show %} is-active{% endif %}"{% if key == show %} aria-current="true"{% endif %}>{{ label }}{% if filter_counts[key] is not none %} <span class="filter-n">{{ filter_counts[key] }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <p class="muted table-meta">
+    {% if total %}Rows {{ (page - 1) * page_size + 1 }}–{{ [page * page_size, total]|min }} of {{ total }}{% else %}No rows match this filter.{% endif %}
+  </p>
+  {% if rows %}
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Per-row table">
+    <table class="data">
+      <thead><tr>{% for c in columns %}<th scope="col">{{ column_labels.get(c, c) }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="{% if r.status == 'invalid' %}row-invalid{% endif %}">
+          {% for c in columns %}
+          {% set v = r[c] %}
+          {% if c == "predicted_class" or c == "true_class" %}
+          <td>{% if v %}<span class="badge badge-{{ v }}">{{ v }}</span>{% endif %}</td>
+          {% elif c == "sha1" %}<td class="mono" title="{{ v }}">{{ v[:12] }}{% if v|length > 12 %}…{% endif %}</td>
+          {% elif c == "outcome" %}<td>{% if v %}<span class="outcome outcome-{{ v }}">{{ v }}</span>{% endif %}</td>
+          {% elif c == "row" or c == "malware_score" or c == "true_label" %}<td class="num">{{ v }}</td>
+          {% elif c == "reason" %}<td class="cell-reason">{{ v }}</td>
+          {% else %}<td>{{ v }}</td>{% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {% if page > 1 %}<a class="btn btn-secondary btn-sm" href="?show={{ show }}&amp;page={{ page - 1 }}">← Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-secondary btn-sm" href="?show={{ show }}&amp;page={{ page + 1 }}">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

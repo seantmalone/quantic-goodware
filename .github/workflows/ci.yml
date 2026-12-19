@@ -2,6 +2,11 @@ name: ci
 
 # The repo is private and Actions minutes are metered: run only on main and PRs,
 # skip documentation-only changes, and cancel superseded runs.
+#
+# Gate: lint -> test -> docker -> deploy -> smoke. `deploy` runs only for a push to main and
+# only when lint, test (with the coverage floor) and the container check all succeeded for
+# this same commit; any failure or skip upstream skips it, and `smoke` with it. Render's
+# auto-deploy is off, so this job is the only way a commit reaches the live service.
 on:
   push:
     branches: [main]
@@ -36,6 +41,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   test:
+    needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -46,4 +52,60 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt && pip install --no-deps -e .
-      - run: pytest
+      - name: Tests with the coverage floor (same command as `make cov`)
+        run: make cov BIN="$(dirname "$(command -v python)")"
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the production image (layer cache in GitHub Actions cache)
+        uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_SUMMARY: false
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          target: production
+          tags: goodware:production
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run the container (512 MB) and check /health, the access gate and a prediction
+        env:
+          SKIP_BUILD: "1"
+          GIT_SHA: ${{ github.sha }}
+        run: scripts/docker_check.sh
+
+  # Secrets: RENDER_API_KEY, RENDER_SERVICE_ID, APP_ACCESS_TOKEN. DEPLOY_URL may be a
+  # repository variable (shown in logs and the summary) or a secret (masked as ***).
+  deploy:
+    needs: [lint, test, docker]
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy this commit to Render and wait until /health reports it
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL || secrets.DEPLOY_URL }}
+        run: python3 scripts/deploy_render.py --sha "${{ github.sha }}"
+
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post-deployment smoke test (outcome in the run summary)
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL || secrets.DEPLOY_URL }}
+          APP_ACCESS_TOKEN: ${{ secrets.APP_ACCESS_TOKEN }}
+        run: >-
+          python3 scripts/smoke_deployed.py --expect-commit "${{ github.sha }}"
+          --require-predict --wait 180 --title "Post-deployment smoke test"

@@ -44,6 +44,10 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Templates and static files ship with a regular (non-editable) install too.
+[tool.setuptools.package-data]
+"goodware.web" = ["templates/*.html", "static/*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

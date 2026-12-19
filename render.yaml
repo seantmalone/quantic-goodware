@@ -1,0 +1,42 @@
+# Render Blueprint: documents the deployed service. The service itself is created and kept in
+# step by scripts/provision_render.py through the Render API, with the same settings.
+#
+# Deploys come only from the `deploy` job in .github/workflows/ci.yml, after lint, tests and
+# the container check pass for that commit: auto-deploy is off (autoDeployTrigger "off"
+# replaces the deprecated `autoDeploy: false`).
+services:
+  - type: web
+    name: goodware-agent
+    runtime: docker
+    plan: free # 512 MB RAM, 0.1 CPU; sleeps after 15 idle minutes; ephemeral disk
+    region: oregon
+    repo: https://github.com/seantmalone/quantic-goodware
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      # Secrets: entered in the dashboard or set by scripts/provision_render.py, never here.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: APP_ACCESS_TOKEN
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      # Plain settings.
+      - key: LLM_MODEL
+        value: claude-sonnet-5-5
+      - key: LLM_EFFORT
+        value: medium
+      - key: AGENT_DAILY_CALL_CAP
+        value: "400"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      # Set to https://<service>.onrender.com/health once the URL is known
+      # (provision_render.py --keep-alive); empty turns the self-ping off.
+      - key: KEEP_ALIVE_URL
+        sync: false
+      # GIT_SHA is not set: /health falls back to RENDER_GIT_COMMIT, which Render provides.

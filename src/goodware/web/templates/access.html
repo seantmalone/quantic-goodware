@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Goodware · access key required</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="centered">
+  <main class="access-card" id="main">
+    <div class="brand brand-static">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text"><span class="brand-name">Goodware</span>
+        <span class="brand-sub">Static malware classification agent</span></span>
+    </div>
+    <h1>Access key required</h1>
+    <p>This demo is shared by link. Open the link you were given, or paste its access key here.</p>
+    <form method="post" action="/access" class="stack">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label for="token">Access key</label>
+      <input id="token" name="token" type="password" autocomplete="off" required autofocus>
+      {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit" class="btn btn-primary">Continue</button>
+    </form>
+  </main>
+</body>
+</html>
