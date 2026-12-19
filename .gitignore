@@ -30,3 +30,18 @@ data/runtime/
 .DS_Store
 .idea/
 .vscode/
+
+# Dataset: downloaded and split by `make data`, never committed
+data/raw/
+data/dev.csv
+data/holdout.csv
+*.part
+
+# Test / coverage output
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Training side output
+catboost_info/
