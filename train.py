@@ -329,14 +329,15 @@ def step_first_seen(jobs: int) -> None:
     )
 
 
-def step_measure(repeats: int = 3) -> None:
+def step_measure(models: list[str] | None = None, repeats: int = 3) -> None:
     """Re-measure every model's production costs together, one at a time, after all searches.
 
     The measurements taken at the end of each search ran while the machine was in whatever
     state that search left it (during this run: heavy memory pressure late on). Measuring all
     seven refitted pipelines back to back, sequentially, makes the tie-break comparison fair.
     Each measurement is a fresh process that imports, loads the pipeline and predicts the same
-    1,000 development rows 5 times; the median over ``repeats`` processes is kept.
+    1,000 development rows 5 times; the median over ``repeats`` processes is kept. With
+    ``models``, only those entries are re-measured and the others are kept as they are.
     """
     import os
     import statistics
@@ -344,10 +345,12 @@ def step_measure(repeats: int = 3) -> None:
     from goodware.ml.cv import CACHE_DIR, bench_subprocess, load_dev
 
     X, _, _ = load_dev()
-    out: dict[str, Any] = {}
+    path_out = CV_DIR / "production_measurements.json"
+    previous = _read(path_out) if models and path_out.exists() else {}
+    out: dict[str, Any] = dict(previous.get("models", {}))
     import joblib
 
-    for m in MODELS:
+    for m in models or list(MODELS):
         path = CACHE_DIR / "bench" / f"{m}.joblib"
         pipeline = joblib.load(path)
         runs = [bench_subprocess(pipeline, X, f"{m}_remeasure") for _ in range(repeats)]
@@ -364,14 +367,187 @@ def step_measure(repeats: int = 3) -> None:
             f"{out[m]['peak_rss_mb_load_and_predict_1000']} MB peak",
             flush=True,
         )
-    _write(
-        CV_DIR / "production_measurements.json",
-        {
-            "method": step_measure.__doc__,
-            "load_average_at_end": os.getloadavg(),
-            "measured": now(),
-            "models": out,
+    doc = {
+        "method": step_measure.__doc__,
+        "load_average_at_end": os.getloadavg(),
+        "measured": now(),
+        "models": out,
+    }
+    if models:
+        doc["measured_all"] = previous.get("measured_all", previous.get("measured"))
+        doc["partial_updates"] = [
+            *previous.get("partial_updates", []),
+            {"models": models, "at": now()},
+        ]
+    _write(path_out, doc)
+
+
+RF_EXTENSION_N_ITER = 12
+RF_EXTENSION_SEED = 43
+RF_EXTENSION_MAX_FEATURES = [0.05, 0.1, 0.15, 0.2, 0.3]
+RF_EXTENSION_NOTE = (
+    "Random Forest's selected max_features (0.1) sat on the edge of its space, so the search was"
+    f" extended with {RF_EXTENSION_N_ITER} more configurations (sampler seed {RF_EXTENSION_SEED})"
+    f" over max_features {RF_EXTENSION_MAX_FEATURES}, other ranges unchanged, on the same folds."
+    " The reported Random Forest row is the best of all configurations by mean CV AUC. Done at"
+    " the orchestrator's request after the first checkpoint, before any hold-out data was read."
+)
+
+
+def step_rf_extension(jobs: int) -> None:
+    import dataclasses
+
+    from goodware.ml.cv import load_dev, production_measurements, run_search
+
+    t0 = time.perf_counter()
+    fs = chosen_feature_set()
+    base = MODELS["random_forest"]
+    spec = dataclasses.replace(
+        base,
+        space={**base.space, "max_features": RF_EXTENSION_MAX_FEATURES},
+        n_iter=RF_EXTENSION_N_ITER,
+    )
+    X, y, groups = load_dev()
+    result, best = run_search(
+        "random_forest", fs, X, y, groups, n_jobs=jobs, spec=spec, seed=RF_EXTENSION_SEED
+    )
+    original = _read(CV_DIR / "random_forest.json")
+    wins = result["selected"]["auc"]["mean"] > original["selected"]["auc"]["mean"]
+    # Only the overall best needs production measurements (saved as the RF bench pipeline).
+    result["production"] = production_measurements(
+        best, X, "random_forest" if wins else "random_forest_extension"
+    )
+    result["beats_original_search"] = wins
+    result["note"] = RF_EXTENSION_NOTE
+    result["wall_clock_s"] = round(time.perf_counter() - t0, 1)
+    result["finished"] = now()
+    _write(CV_DIR / "random_forest_extension.json", result)
+    s = result["selected"]
+    print(
+        f"  random_forest extension: AUC {s['auc']['mean']:.5f} ± {s['auc']['sd']:.5f}, acc"
+        f" {s['accuracy']['mean']:.5f}; {s['params']}; beats original: {wins}"
+        f" ({result['wall_clock_s']} s)",
+        flush=True,
+    )
+
+
+def merge_rf_extension(original: dict[str, Any], ext: dict[str, Any]) -> dict[str, Any]:
+    """Random Forest result over both searches: all configurations, best by mean CV AUC."""
+    merged = dict(original)
+    configs = [{**c, "search": "original"} for c in original["configurations"]]
+    configs += [{**c, "search": "extension"} for c in ext["configurations"]]
+    ranked = sorted(configs, key=lambda c: -c["auc"]["mean"])
+    for rank, c in enumerate(ranked, 1):
+        c["rank_by_auc"] = rank
+    merged["configurations"] = configs
+    if ext["beats_original_search"]:
+        for key in ("selected", "fit_time_full_dev_s", "refit", "production"):
+            merged[key] = ext[key]
+    merged["search"] = {
+        **original["search"],
+        "configurations_tried": len(configs),
+        "budget": original["search"]["budget"] + ext["search"]["budget"],
+        "extension": {
+            "note": ext["note"],
+            "space": ext["search"]["space"],
+            "seed": ext["search"]["seed"],
+            "configurations_tried": ext["search"]["configurations_tried"],
+            "wall_clock_s": ext["wall_clock_s"],
+            "best_auc": ext["selected"]["auc"],
+            "best_params": ext["selected"]["params"],
+            "selected_from": "extension" if ext["beats_original_search"] else "original",
         },
+    }
+    merged["wall_clock_s"] = original["wall_clock_s"] + ext["wall_clock_s"]
+    return merged
+
+
+LARGE_GROUP = 10  # SHA1 groups with more than this many rows count as "large"
+
+
+def step_fold_analysis(jobs: int) -> None:
+    """Out-of-fold predictions of the selected configuration on the development set, to explain
+    why fold accuracy varies much more than fold AUC."""
+    import numpy as np
+    from sklearn.model_selection import cross_val_predict
+
+    from goodware.ml.cv import load_dev, make_cv
+    from goodware.ml.models import build_pipeline
+
+    t0 = time.perf_counter()
+    sel = _read(SELECTION)
+    X, y, groups = load_dev()
+    pipe = build_pipeline(sel["model"], sel["feature_set"], sel["hyperparameters"])
+    cv = make_cv()
+    scores = cross_val_predict(
+        pipe, X, y, groups=groups, cv=cv, method="predict_proba", n_jobs=jobs
+    )[:, 1]
+    wrong = (scores >= THRESHOLD).astype(int) != y
+    sizes = {g: n for g, n in zip(*np.unique(groups, return_counts=True), strict=True)}
+    size = np.array([sizes[g] for g in groups])
+    folds = []
+    for k, (_, va) in enumerate(cv.split(X, y, groups)):
+        g, w = groups[va], wrong[va]
+        # Each SHA1 group counted once: its correctness is the mean over its rows.
+        per_group = {}
+        for gi, wi in zip(g, w, strict=True):
+            per_group.setdefault(gi, []).append(wi)
+        group_acc = 1.0 - float(np.mean([np.mean(v) for v in per_group.values()]))
+        large = size[va] > LARGE_GROUP
+        biggest = max(per_group, key=lambda gi: len(per_group[gi]))
+        folds.append(
+            {
+                "fold": k,
+                "rows": int(len(va)),
+                "accuracy": 1.0 - float(w.mean()),
+                "misclassified_rows": int(w.sum()),
+                "misclassified_in_groups_over_10_rows": int((w & large).sum()),
+                "rows_in_groups_over_10_rows": int(large.sum()),
+                "sha1_groups": len(per_group),
+                "accuracy_each_sha1_group_once": group_acc,
+                "largest_group_rows": len(per_group[biggest]),
+                "largest_group_misclassified_rows": int(np.sum(per_group[biggest])),
+            }
+        )
+    acc = [f["accuracy"] for f in folds]
+    gacc = [f["accuracy_each_sha1_group_once"] for f in folds]
+    mis = sum(f["misclassified_rows"] for f in folds)
+    mis_large = sum(f["misclassified_in_groups_over_10_rows"] for f in folds)
+    doc = {
+        "model": sel["model"],
+        "feature_set": sel["feature_set"],
+        "hyperparameters": sel["hyperparameters"],
+        "method": "out-of-fold P(malware) from cross_val_predict with the same 10 folds"
+        f" (development set only), threshold {THRESHOLD}; 'large' groups have more than"
+        f" {LARGE_GROUP} rows with the same SHA1",
+        "folds": folds,
+        "row_accuracy": {
+            "mean": float(np.mean(acc)),
+            "sd": float(np.std(acc)),
+            "min": min(acc),
+            "max": max(acc),
+        },
+        "group_accuracy": {
+            "mean": float(np.mean(gacc)),
+            "sd": float(np.std(gacc)),
+            "min": min(gacc),
+            "max": max(gacc),
+        },
+        "matches_search_fold_accuracy": bool(
+            np.allclose(acc, _read(CV_DIR / f"{sel['model']}.json")["selected"]["fold_accuracy"])
+        ),
+        "misclassified_rows": mis,
+        "misclassified_rows_in_groups_over_10_rows": mis_large,
+        "share_of_errors_in_groups_over_10_rows": mis_large / mis if mis else None,
+        "share_of_rows_in_groups_over_10_rows": float((size > LARGE_GROUP).mean()),
+        "wall_clock_s": round(time.perf_counter() - t0, 1),
+        "finished": now(),
+    }
+    _write(CV_DIR / "fold_accuracy_analysis.json", doc)
+    print(
+        f"  fold accuracy {doc['row_accuracy']}, per-group {doc['group_accuracy']},"
+        f" errors in large groups {mis_large}/{mis}",
+        flush=True,
     )
 
 
@@ -402,6 +578,7 @@ def select(results: dict[str, dict[str, Any]]) -> dict[str, Any]:
         + "."
     ]
     decided_by = "auc"
+    near_acc = [ranking[0]]
     if len(near) == 1:
         reasoning.append(
             f"No other model is within {AUC_MARGIN} AUC (runner-up {ranking[1]} is"
@@ -450,13 +627,24 @@ def select(results: dict[str, dict[str, Any]]) -> dict[str, Any]:
                 )
                 + f". Selected: {chosen}."
             )
-    return {"model": chosen, "decided_by": decided_by, "near_tied": near, "reasoning": reasoning}
+    return {
+        "model": chosen,
+        "decided_by": decided_by,
+        "near_tied": near,
+        "tied_after_accuracy": near_acc if decided_by == "production" else [chosen],
+        "reasoning": reasoning,
+    }
 
 
 def step_select() -> None:
     fs_doc = _read(CV_DIR / "feature_sets.json")
     results = {m: _read(CV_DIR / f"{m}.json") for m in MODELS}
+    rf_ext_path = CV_DIR / "random_forest_extension.json"
+    if rf_ext_path.exists():
+        results["random_forest"] = merge_rf_extension(results["random_forest"], _read(rf_ext_path))
     first_seen = _read(CV_DIR / "first_seen_date.json")
+    fold_path = CV_DIR / "fold_accuracy_analysis.json"
+    fold_analysis = _read(fold_path) if fold_path.exists() else None
     remeasured = CV_DIR / "production_measurements.json"
     if remeasured.exists():  # fair, sequential re-measurement replaces the per-search figures
         prod = _read(remeasured)
@@ -484,6 +672,19 @@ def step_select() -> None:
     decision = select(results)
     chosen = decision["model"]
     r = results[chosen]
+    if decision["decided_by"] == "production":
+        others = [m for m in decision["near_tied"] if m != chosen]
+        tied = [m for m in others if m in decision.get("tied_after_accuracy", [])]
+        decision["reasoning"].append(
+            f"{chosen} and {', '.join(tied)} are statistically indistinguishable on"
+            " cross-validation: their mean AUC and accuracy differ by far less than one"
+            " fold-to-fold SD, so the choice between them rests on the production criteria,"
+            " not on predictive performance. The production tie-break rule was revised (see"
+            " rule_revisions) after the CV results were seen and before any hold-out data was"
+            " read; data/holdout.csv had not been opened when this selection was frozen."
+        )
+    if fold_analysis is not None and fold_analysis["model"] != chosen:
+        fold_analysis = None  # analysis of a model that is no longer selected; rerun it
     spec = MODELS[chosen]
     commit, dirty = git_commit(), git_dirty()
 
@@ -539,6 +740,7 @@ def step_select() -> None:
         "rule_revisions": RULE_REVISIONS,
         "decided_by": decision["decided_by"],
         "near_tied": decision["near_tied"],
+        "tied_after_accuracy": decision["tied_after_accuracy"],
         "reasoning": decision["reasoning"],
         "excluded_features": ["Label", "SHA1", "FirstSeenDate"],
         "seed": SEED,
@@ -569,8 +771,9 @@ def step_select() -> None:
             "sd": "population SD over the 10 folds (ddof=0, as scikit-learn's std_test_score)",
             "seed": SEED,
             "excluded_features": ["Label", "SHA1", "FirstSeenDate"],
-            "budgets": {m: MODELS[m].n_iter for m in MODELS},
+            "budgets": {m: results[m]["search"]["budget"] for m in MODELS},
             "budget_note": BUDGET_NOTE,
+            "random_forest_extension": RF_EXTENSION_NOTE if rf_ext_path.exists() else None,
             "superseded_first_run": {
                 "note": "first run under a two-hour limit; stopped and rerun with larger"
                 " budgets before any hold-out data was read (pairs are mean, SD)",
@@ -591,6 +794,7 @@ def step_select() -> None:
         "table": table,
         "models": results,
         "first_seen_date_comparison": first_seen,
+        "fold_accuracy_analysis": fold_analysis,
         "selection": selection,
         "wall_clock": wall,
     }
@@ -611,7 +815,18 @@ def _child(args: list[str]) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--step", choices=["feature-sets", "search", "first-seen", "measure", "select"])
+    ap.add_argument(
+        "--step",
+        choices=[
+            "feature-sets",
+            "search",
+            "rf-extension",
+            "first-seen",
+            "measure",
+            "select",
+            "fold-analysis",
+        ],
+    )
     ap.add_argument("--model", choices=list(MODELS))
     ap.add_argument("--jobs", type=int, default=10, help="parallel CV fits (1 thread each)")
     ap.add_argument("--fresh", action="store_true", help="recompute cached steps")
@@ -625,8 +840,12 @@ def main() -> None:
         return step_search(args.model, args.jobs)
     if args.step == "first-seen":
         return step_first_seen(args.jobs)
+    if args.step == "rf-extension":
+        return step_rf_extension(args.jobs)
+    if args.step == "fold-analysis":
+        return step_fold_analysis(args.jobs)
     if args.step == "measure":
-        return step_measure()
+        return step_measure([args.model] if args.model else None)
     if args.step == "select":
         return step_select()
 
@@ -634,6 +853,7 @@ def main() -> None:
     jobs = ["--jobs", str(args.jobs)]
     plan = [(CV_DIR / "feature_sets.json", ["--step", "feature-sets", *jobs])]
     plan += [(CV_DIR / f"{m}.json", ["--step", "search", "--model", m, *jobs]) for m in MODELS]
+    plan.append((CV_DIR / "random_forest_extension.json", ["--step", "rf-extension", *jobs]))
     plan.append((CV_DIR / "first_seen_date.json", ["--step", "first-seen", *jobs]))
     plan.append((CV_DIR / "production_measurements.json", ["--step", "measure"]))
     for output, child_args in plan:
@@ -641,6 +861,15 @@ def main() -> None:
             print(f"skip {output.relative_to(ROOT)} (exists; --fresh recomputes)", flush=True)
             continue
         _child(child_args)
+    step_select()
+    # Explain the fold-to-fold accuracy spread of the selected configuration, then reassemble.
+    fold_path = CV_DIR / "fold_accuracy_analysis.json"
+    if (
+        args.fresh
+        or not fold_path.exists()
+        or _read(fold_path)["model"] != _read(SELECTION)["model"]
+    ):
+        _child(["--step", "fold-analysis", *jobs])
     step_select()
     print(f"train.py finished in {time.perf_counter() - t0:.0f} s", flush=True)
 

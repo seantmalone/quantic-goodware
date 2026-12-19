@@ -31,7 +31,7 @@ from goodware.data.schema import GROUP_KEY, INPUT_COLUMNS, LABEL, load_csv
 from goodware.data.source import DEV_CSV, ROOT
 from goodware.ml.features import SEED
 from goodware.ml.metrics import SCORERS, mean_sd
-from goodware.ml.models import MODELS, build_pipeline, describe_space, param_path
+from goodware.ml.models import MODELS, ModelSpec, build_pipeline, describe_space, param_path
 from goodware.ml.provenance import jsonable
 
 N_SPLITS = 10
@@ -82,11 +82,22 @@ def cross_validate_pipeline(pipeline, X, y, groups, *, n_jobs: int) -> dict[str,
 
 
 def run_search(
-    model: str, feature_set: str, X, y, groups, *, n_jobs: int
+    model: str,
+    feature_set: str,
+    X,
+    y,
+    groups,
+    *,
+    n_jobs: int,
+    spec: ModelSpec | None = None,
+    seed: int = SEED,
 ) -> tuple[dict[str, Any], Any]:
     """Randomised (grid for the MLP) search; best configuration by mean CV AUC, refitted on
-    the whole development set to measure fit time, latency and size."""
-    spec = MODELS[model]
+    the whole development set to measure fit time, latency and size.
+
+    ``spec`` overrides the registry entry (used to extend a search with another space and
+    budget); ``seed`` is the sampler seed of the randomised search."""
+    spec = spec or MODELS[model]
     memory = joblib.Memory(CACHE_DIR / "pipeline_cache", verbose=0)
     pipe = build_pipeline(model, feature_set, memory=memory)
     grid = {f"model__{param_path(model, k)}": v for k, v in spec.space.items()}
@@ -102,7 +113,7 @@ def run_search(
     if spec.search == "grid":
         search = GridSearchCV(pipe, grid, **common)
     else:
-        search = RandomizedSearchCV(pipe, grid, n_iter=spec.n_iter, random_state=SEED, **common)
+        search = RandomizedSearchCV(pipe, grid, n_iter=spec.n_iter, random_state=seed, **common)
     t0 = time.perf_counter()
     search.fit(X, y, groups=groups)
     wall = time.perf_counter() - t0
@@ -150,7 +161,7 @@ def run_search(
                 "budget": spec.n_iter,
                 "space": describe_space(spec.space),
                 "fixed_settings": spec.fixed,
-                "seed": SEED,
+                "seed": seed,
                 "cv": CV_DESCRIPTION,
                 "selection": "highest mean CV AUC (refit='auc')",
                 "parallel_workers": n_jobs,
