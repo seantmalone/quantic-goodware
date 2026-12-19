@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -37,6 +38,7 @@ from .prompt import SYSTEM_PROMPT, context_block
 log = logging.getLogger(__name__)
 
 MAX_PAUSE_RESUMES = 3
+_NO_RESULT_SUFFIX = re.compile(r"\s*No result was produced\.?\s*$", re.IGNORECASE)
 ARG_TEXT_LIMIT = 80
 KEY_FIELDS = {
     "predict_record": ["source", "sha1", "predicted_class", "malware_score", "threshold"],
@@ -355,7 +357,7 @@ class Agent:
         notices: list[str] = []
         if state.failures:
             details = "; ".join(
-                f"{f.tool} ({f.error['code']}: {f.error['message']})"
+                f"{f.tool} ({f.error['code']}: {_failure_reason(f.error['message'])})"
                 for f in state.failures
                 if f.error
             )
@@ -418,3 +420,9 @@ class Agent:
             notices=notices,
             model_calls=state.model_calls,
         )
+
+
+def _failure_reason(message: object) -> str:
+    """A tool error message without a trailing full stop or "No result was produced." (the
+    notice says that once, for all failed calls)."""
+    return _NO_RESULT_SUFFIX.sub("", str(message)).rstrip(" .") or "no details"

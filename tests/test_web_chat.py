@@ -228,7 +228,9 @@ def test_tool_failure_via_fault_route_reports_failure(world):
     assert activity["status"] == "error"
     assert activity["error"]["code"] == "tool_failure"
     assert activity["key_results"] is None and activity["result_id"] is None
-    assert any("tool call failed" in n and "No result was produced" in n for n in turn["notices"])
+    (notice,) = [n for n in turn["notices"] if "tool call failed" in n]
+    assert notice.count("No result was produced") == 1
+    assert notice.endswith("No result was produced for this call.")
     assert "counts" not in json.dumps(turn)
     # The model was told about the failure (is_error) and saw no success payload.
     sent = world.chat.calls[1]["messages"][-1]["content"][0]

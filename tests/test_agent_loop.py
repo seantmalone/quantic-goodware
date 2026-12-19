@@ -335,7 +335,10 @@ def test_injected_tool_fault_is_never_reported_as_success(world):
     assert result.activity[0].error["code"] == "tool_failure"
     assert result.activity[0].result_id is None and result.activity[0].key_results is None
     assert result.result_ids == [] and result.results == []
-    assert result.notices and result.notices[0].startswith("1 tool call failed: predict_batch")
+    assert result.notices == [
+        "1 tool call failed: predict_batch (tool_failure: Internal tool failure "
+        "(a fault was injected for testing)). No result was produced for this call."
+    ]
     sent = chat.calls[1]["messages"][-1]["content"][0]
     assert sent["is_error"] is True and json.loads(sent["content"])["ok"] is False
     assert "counts" not in sent["content"] and "result_id" not in sent["content"]
