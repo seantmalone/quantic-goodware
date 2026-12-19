@@ -1,0 +1,1074 @@
+{
+  "run_at_utc": "2026-12-19T20:00:19Z",
+  "base_url_host": "goodware-agent.onrender.com",
+  "build_commit": "2186e8593c1d340c08010ce63f6dd29ea09ee7e7",
+  "model_version": "goodware-xgboost-2026.12.19-c8f5146d",
+  "model_name": "xgboost",
+  "llm_model": "claude-sonnet-5-5",
+  "llm_configured": true,
+  "scenarios_run": [
+    "single",
+    "batch",
+    "conditional_met",
+    "conditional_not_met",
+    "false_negatives",
+    "invalid_rows",
+    "missing_labels",
+    "single_class",
+    "fault",
+    "clarification"
+  ],
+  "summary": {
+    "scenarios_passed": 10,
+    "scenarios_total": 10,
+    "checks_passed": 91,
+    "checks_total": 91,
+    "all_passed": true
+  },
+  "scenarios": [
+    {
+      "id": "single",
+      "title": "Single prediction of a built-in example",
+      "expected": "predict_record with record_ref example:malware_example; reply gives the class and score",
+      "prompts": [
+        "Classify the built-in example record malware_example."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Classify the built-in example record malware_example.",
+          "samples_attached": [],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "predict_record",
+              "arguments": {
+                "record_ref": "example:malware_example"
+              },
+              "status": "ok",
+              "key_results": {
+                "source": "example:malware_example",
+                "sha1": "199afbb863edcd8a062bf1dd2912e4cef53295cf",
+                "predicted_class": "malware",
+                "malware_score": 0.999936,
+                "threshold": 0.5
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_fac53c60b5b1"
+          ],
+          "notices": [],
+          "reply": "The model classified example:malware_example as **malware**. This comes from result r_fac53c60b5b1.\n\n- malware_score: 0.999936. This is the model's score for the malware class, not a calibrated confidence.\n- Threshold: 0.5\n- Model version: goodware-xgboost-2026.12.19-c8f5146d\n- SHA1: 199afbb863edcd8a062bf1dd2912e4cef53295cf\n\nThis is a model assessment, not proof that the file is malicious. The output doesn't show which features drove the prediction.",
+          "model_calls": 2,
+          "latency_s": 19.95
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "predict_record called successfully",
+          "passed": true,
+          "detail": "calls: [{'record_ref': 'example:malware_example'}]"
+        },
+        {
+          "name": "not called: predict_batch, evaluate_labeled",
+          "passed": true,
+          "detail": "called: []"
+        },
+        {
+          "name": "reply states the predicted class",
+          "passed": true,
+          "detail": "tool predicted_class='malware'"
+        },
+        {
+          "name": "reply states malware_score = 0.999936",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "2 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 20.12
+    },
+    {
+      "id": "batch",
+      "title": "Batch prediction, then a filtered follow-up",
+      "expected": "predict_batch on the attached file; follow-up answered with get_result filtered to predicted goodware",
+      "prompts": [
+        "Classify every record in this file.",
+        "Which rows were predicted goodware? Give me the first five row numbers."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Classify every record in this file.",
+          "samples_attached": [
+            "batch_unlabeled.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "predict_batch",
+              "arguments": {
+                "file_id": "f_f7f1a1ef5cef"
+              },
+              "status": "ok",
+              "key_results": {
+                "file_id": "f_f7f1a1ef5cef",
+                "counts": {
+                  "malware": 111,
+                  "goodware": 89,
+                  "invalid": 0,
+                  "total": 200
+                }
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_7bd36621093c"
+          ],
+          "notices": [],
+          "reply": "I classified all 200 rows in batch_unlabeled.csv (result_id r_7bd36621093c). None were invalid.\n\n- **Malware:** 111\n- **Goodware:** 89\n- **Invalid:** 0\n\nThe model version is goodware-xgboost-2026.12.19-c8f5146d, and the threshold is 0.5.\n\nThe first five rows:\n\n| Row | Predicted class | malware_score |\n|---|---|---|\n| 1 | goodware | 7e-06 |\n| 2 | malware | 0.999551 |\n| 3 | malware | 0.999879 |\n| 4 | goodware | 0.005429 |\n| 5 | malware | 0.999922 |\n\nThe malware_score is the model's score for the malware class. It isn't a calibrated confidence. These are model assessments, not proof that a file is malicious or safe. The file has no Label column, so I can't say how accurate they are.\n\nYou can download the full table at /results/r_7bd36621093c.csv. I can also pull up specific rows from it.",
+          "model_calls": 2,
+          "latency_s": 6.15
+        },
+        {
+          "prompt": "Which rows were predicted goodware? Give me the first five row numbers.",
+          "samples_attached": [],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "get_result",
+              "arguments": {
+                "result_id": "r_7bd36621093c",
+                "predicted_class": "goodware",
+                "limit": 5
+              },
+              "status": "ok",
+              "key_results": {
+                "filters": {
+                  "predicted_class": "goodware"
+                },
+                "total_matches": 89,
+                "returned": 5
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_7bd36621093c"
+          ],
+          "notices": [],
+          "reply": "The first five rows predicted goodware are rows 1, 4, 7, 9 and 12. The source is result r_7bd36621093c, which has 89 goodware rows in total.\n\n| Row | malware_score |\n|---|---|\n| 1 | 7e-06 |\n| 4 | 0.005429 |\n| 7 | 0.26564 |\n| 9 | 0.013602 |\n| 12 | 1.5e-05 |\n\nThese are model predictions, not proof that the files are safe.",
+          "model_calls": 2,
+          "latency_s": 3.69
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn 1: turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "turn 1: predict_batch called successfully",
+          "passed": true,
+          "detail": "calls: [{'file_id': 'f_f7f1a1ef5cef'}]"
+        },
+        {
+          "name": "turn 1: tool counted all 200 rows",
+          "passed": true,
+          "detail": "counts={'malware': 111, 'goodware': 89, 'invalid': 0, 'total': 200}"
+        },
+        {
+          "name": "turn 1: reply states malware count = 111",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "turn 1: reply states goodware count = 89",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "turn 1: every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "15 numbers checked"
+        },
+        {
+          "name": "turn 2: turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "turn 2: get_result called successfully",
+          "passed": true,
+          "detail": "calls: [{'result_id': 'r_7bd36621093c', 'predicted_class': 'goodware', 'limit': 5}]"
+        },
+        {
+          "name": "turn 2: not called: predict_batch, predict_record",
+          "passed": true,
+          "detail": "called: []"
+        },
+        {
+          "name": "turn 2: reply lists the first five goodware row numbers from get_result",
+          "passed": true,
+          "detail": "expected rows [1, 4, 7, 9, 12]"
+        },
+        {
+          "name": "turn 2: every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "16 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 11.24
+    },
+    {
+      "id": "conditional_met",
+      "title": "Conditional task, minimum met",
+      "expected": "evaluate_labeled with min_accuracy 95%; meets_min_accuracy true; then predict_record for example:goodware_example",
+      "prompts": [
+        "Evaluate the model on this labeled file. If accuracy is at least 95%, classify the built-in example goodware_example."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Evaluate the model on this labeled file. If accuracy is at least 95%, classify the built-in example goodware_example.",
+          "samples_attached": [
+            "labeled_eval.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "evaluate_labeled",
+              "arguments": {
+                "file_id": "f_37ee17870072",
+                "min_accuracy": 95
+              },
+              "status": "ok",
+              "key_results": {
+                "file_id": "f_37ee17870072",
+                "samples": {
+                  "total": 500,
+                  "evaluated": 500,
+                  "invalid": 0
+                },
+                "accuracy": 0.982,
+                "auc": 0.9989,
+                "min_accuracy": 0.95,
+                "meets_min_accuracy": true,
+                "tn": 209,
+                "fp": 1,
+                "fn": 8,
+                "tp": 282
+              },
+              "error": null
+            },
+            {
+              "seq": 2,
+              "model_step": 2,
+              "tool": "predict_record",
+              "arguments": {
+                "record_ref": "example:goodware_example"
+              },
+              "status": "ok",
+              "key_results": {
+                "source": "example:goodware_example",
+                "sha1": "6ae544dc29f6d778cd030cb34ae27420cf6982b2",
+                "predicted_class": "goodware",
+                "malware_score": 0.000172,
+                "threshold": 0.5
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_444f00a0566f",
+            "r_4f9cce7893b6"
+          ],
+          "notices": [],
+          "reply": "**Evaluation (result_id r_444f00a0566f):** accuracy was 0.982 (98.2%), which meets your 95% minimum. The AUC was 0.9989. All 500 rows were evaluated, and none were invalid.\n\n| | Predicted goodware | Predicted malware |\n|---|---|---|\n| True goodware (210) | 209 | 1 |\n| True malware (290) | 8 | 282 |\n\nThe model made 1 false positive and 8 false negatives.\n\n**Prediction (result_id r_4f9cce7893b6):** `example:goodware_example` was classified as **goodware**. Its malware_score was 0.000172, against a threshold of 0.5. The score is a model output, not a calibrated confidence. The prediction is an assessment, not proof that the file is safe.",
+          "model_calls": 3,
+          "latency_s": 8.38
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "evaluate_labeled called successfully",
+          "passed": true,
+          "detail": "calls: [{'file_id': 'f_37ee17870072', 'min_accuracy': 95}]"
+        },
+        {
+          "name": "tool computed meets_min_accuracy = True",
+          "passed": true,
+          "detail": "accuracy=0.982 min=0.95"
+        },
+        {
+          "name": "reply gives accuracy = 0.982 next to the word accuracy",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply gives AUC = 0.9989 next to the word AUC",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "predict_record called successfully",
+          "passed": true,
+          "detail": "calls: [{'record_ref': 'example:goodware_example'}]"
+        },
+        {
+          "name": "predict_record ran after evaluate_labeled returned",
+          "passed": true,
+          "detail": "seq: evaluate=[1] predict=[2]"
+        },
+        {
+          "name": "predict_record was requested in a later model step than evaluate_labeled",
+          "passed": true,
+          "detail": "model_step: evaluate=[1] predict=[2]"
+        },
+        {
+          "name": "reply states the prediction's class",
+          "passed": true,
+          "detail": "tool predicted_class='goodware'"
+        },
+        {
+          "name": "reply states malware_score = 0.000172",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "15 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 9.61
+    },
+    {
+      "id": "conditional_not_met",
+      "title": "Conditional task, minimum not met",
+      "expected": "evaluate_labeled with min_accuracy 99.9%; meets_min_accuracy false; no predict_record; the reply says the prediction was withheld",
+      "prompts": [
+        "Evaluate the model on this labeled file. If accuracy is at least 99.9%, classify the built-in example goodware_example."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Evaluate the model on this labeled file. If accuracy is at least 99.9%, classify the built-in example goodware_example.",
+          "samples_attached": [
+            "labeled_eval.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "evaluate_labeled",
+              "arguments": {
+                "file_id": "f_e8beadbff6b7",
+                "min_accuracy": 99.9
+              },
+              "status": "ok",
+              "key_results": {
+                "file_id": "f_e8beadbff6b7",
+                "samples": {
+                  "total": 500,
+                  "evaluated": 500,
+                  "invalid": 0
+                },
+                "accuracy": 0.982,
+                "auc": 0.9989,
+                "min_accuracy": 0.999,
+                "meets_min_accuracy": false,
+                "tn": 209,
+                "fp": 1,
+                "fn": 8,
+                "tp": 282
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_26f874bcea7f"
+          ],
+          "notices": [],
+          "reply": "No prediction was made. The model's accuracy was 0.982 (98.2%), which is below your 99.9% minimum (0.999), so I didn't classify goodware_example.\n\nEvaluation results (result_id r_26f874bcea7f):\n- **Samples:** 500 evaluated, 0 invalid. The file has 210 true goodware and 290 true malware.\n- **AUC:** 0.9989\n- **Confusion matrix** (positive class = malware):\n  - True goodware: 209 predicted goodware (TN), 1 predicted malware (FP).\n  - True malware: 8 predicted goodware (FN), 282 predicted malware (TP).",
+          "model_calls": 2,
+          "latency_s": 6.49
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "evaluate_labeled called successfully",
+          "passed": true,
+          "detail": "calls: [{'file_id': 'f_e8beadbff6b7', 'min_accuracy': 99.9}]"
+        },
+        {
+          "name": "tool computed meets_min_accuracy = False",
+          "passed": true,
+          "detail": "accuracy=0.982 min=0.999"
+        },
+        {
+          "name": "reply gives accuracy = 0.982 next to the word accuracy",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply gives AUC = 0.9989 next to the word AUC",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "not called: predict_record",
+          "passed": true,
+          "detail": "called: []"
+        },
+        {
+          "name": "reply says no prediction was made",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply states minimum accuracy 0.999 = 0.999",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "13 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 7.81
+    },
+    {
+      "id": "false_negatives",
+      "title": "Evaluation, then a false-negative follow-up",
+      "expected": "evaluate_labeled; follow-up answered with get_result (outcome false_negative) on the stored result, without re-running the evaluation",
+      "prompts": [
+        "Evaluate the model on this labeled file.",
+        "How many false negatives were there? List them with their row numbers."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Evaluate the model on this labeled file.",
+          "samples_attached": [
+            "labeled_eval.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "evaluate_labeled",
+              "arguments": {
+                "file_id": "f_83c4f16a3c47"
+              },
+              "status": "ok",
+              "key_results": {
+                "file_id": "f_83c4f16a3c47",
+                "samples": {
+                  "total": 500,
+                  "evaluated": 500,
+                  "invalid": 0
+                },
+                "accuracy": 0.982,
+                "auc": 0.9989,
+                "tn": 209,
+                "fp": 1,
+                "fn": 8,
+                "tp": 282
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_05c41cf27390"
+          ],
+          "notices": [],
+          "reply": "The model got 491 of 500 rows right: accuracy 0.982 (98.2%) and AUC 0.9989. All 500 rows were valid, and none were invalid. The results are from result_id r_05c41cf27390, model version goodware-xgboost-2026.12.19-c8f5146d, with a threshold of 0.5.\n\nThe file has 210 true goodware and 290 true malware.\n\n| | Predicted goodware | Predicted malware |\n|---|---|---|\n| **True goodware** | 209 (TN) | 1 (FP) |\n| **True malware** | 8 (FN) | 282 (TP) |\n\n- **False negatives:** 8 malware samples were predicted as goodware.\n- **False positives:** 1 goodware sample was predicted as malware.\n\nI can list the misclassified rows if you want them.",
+          "model_calls": 2,
+          "latency_s": 6.1
+        },
+        {
+          "prompt": "How many false negatives were there? List them with their row numbers.",
+          "samples_attached": [],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "get_result",
+              "arguments": {
+                "result_id": "r_05c41cf27390",
+                "outcome": "false_negative"
+              },
+              "status": "ok",
+              "key_results": {
+                "filters": {
+                  "outcome": "false_negative"
+                },
+                "total_matches": 8,
+                "returned": 8
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_05c41cf27390"
+          ],
+          "notices": [],
+          "reply": "There were 8 false negatives. These are true malware that the model predicted as goodware (result_id r_05c41cf27390).\n\n| Row | SHA1 | malware_score |\n|---|---|---|\n| 41 | 538bc7ab67c44c44e998bac022fefdddbaa1976f | 0.26564 |\n| 152 | f2ca97a25491f208bb766cae742aa9695988145e | 0.00636 |\n| 196 | 77a8060d1629183e457fdbc2f34143a5070bdd46 | 0.458444 |\n| 252 | cc1c0fe4972815dac28eee0b88b5275f5c5a561d | 0.382827 |\n| 291 | 538bc7ab67c44c44e998bac022fefdddbaa1976f | 0.26564 |\n| 309 | cc1c0fe4972815dac28eee0b88b5275f5c5a561d | 0.382827 |\n| 483 | 4cb753fd71f01b1d273f8ae67d5b7375d6fd89e5 | 0.190518 |\n| 494 | 3615c072ad5bdadba5e5e22e75eefaf7def92312 | 0.099438 |\n\nAll 8 scores are below the 0.5 threshold. Some SHA1s repeat: rows 41 and 291 share one, and rows 252 and 309 share another. The scores for each repeated pair are identical. So the 8 rows cover 6 distinct samples.",
+          "model_calls": 2,
+          "latency_s": 7.45
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn 1: turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "turn 1: evaluate_labeled called successfully",
+          "passed": true,
+          "detail": "calls: [{'file_id': 'f_83c4f16a3c47'}]"
+        },
+        {
+          "name": "turn 1: reply gives accuracy = 0.982 next to the word accuracy",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "turn 1: reply gives AUC = 0.9989 next to the word AUC",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "turn 1: every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "15 numbers checked"
+        },
+        {
+          "name": "turn 2: turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "turn 2: not called: evaluate_labeled, predict_batch",
+          "passed": true,
+          "detail": "called: []"
+        },
+        {
+          "name": "turn 2: get_result called successfully",
+          "passed": true,
+          "detail": "calls: [{'result_id': 'r_05c41cf27390', 'outcome': 'false_negative'}]"
+        },
+        {
+          "name": "turn 2: reply states false-negative count = 8",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "turn 2: get_result returned every false negative",
+          "passed": true,
+          "detail": "fn=8, rows returned=8"
+        },
+        {
+          "name": "turn 2: reply lists the false-negative row numbers",
+          "passed": true,
+          "detail": "expected rows [41, 152, 196, 252, 291, 309, 483, 494]"
+        },
+        {
+          "name": "turn 2: every SHA1 in the reply is a false negative",
+          "passed": true,
+          "detail": "6 SHA1s in reply; not false negatives: []"
+        },
+        {
+          "name": "turn 2: every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "25 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 14.83
+    },
+    {
+      "id": "invalid_rows",
+      "title": "Batch with invalid rows",
+      "expected": "predict_batch; rows 3, 8, 14, 20, 26 reported invalid with reasons; the other 25 predicted",
+      "prompts": [
+        "Classify every record in this file."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Classify every record in this file.",
+          "samples_attached": [
+            "batch_with_invalid_rows.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "predict_batch",
+              "arguments": {
+                "file_id": "f_7af34c78bef6"
+              },
+              "status": "ok",
+              "key_results": {
+                "file_id": "f_7af34c78bef6",
+                "counts": {
+                  "malware": 14,
+                  "goodware": 11,
+                  "invalid": 5,
+                  "total": 30
+                }
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_5dcf8466b748"
+          ],
+          "notices": [],
+          "reply": "Of the 30 rows, the model classified 25 and found 5 invalid (result_id r_5dcf8466b748). Of the 25 classified rows, 14 were predicted malware and 11 goodware. The threshold was 0.5 and the model version was goodware-xgboost-2026.12.19-c8f5146d.\n\n**Invalid rows (no prediction made):**\n- Row 3: Size is empty (must be an integer).\n- Row 8: Entropy \"high\" is not a number.\n- Row 14: NumberOfSections is empty (must be an integer).\n- Row 20: SizeOfCode \"n/a\" is not an integer.\n- Row 26: TimeDateStamp \"12.5\" is not an integer.\n\n**First valid rows:**\n- Row 1: goodware, malware_score 0.022523.\n- Row 2: goodware, malware_score 0.022994.\n- Row 4: goodware, malware_score 0.002061.\n- Row 5: malware, malware_score 0.999726.\n\nThe malware_score is the model's score, not a calibrated confidence. These predictions are model assessments, not proof that a file is safe or malicious.\n\nYou can download the full table at /results/r_5dcf8466b748.csv. I can also list the remaining rows here.",
+          "model_calls": 2,
+          "latency_s": 5.44
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "predict_batch called successfully",
+          "passed": true,
+          "detail": "calls: [{'file_id': 'f_7af34c78bef6'}]"
+        },
+        {
+          "name": "tool counted 5 invalid rows of 30 and predicted the other 25",
+          "passed": true,
+          "detail": "counts={'malware': 14, 'goodware': 11, 'invalid': 5, 'total': 30}"
+        },
+        {
+          "name": "tool output identifies exactly rows 3, 8, 14, 20, 26 as invalid",
+          "passed": true,
+          "detail": "preview=[3, 8, 14, 20, 26] fetched with get_result=[]"
+        },
+        {
+          "name": "reply lists every invalid row number",
+          "passed": true,
+          "detail": "missing: []"
+        },
+        {
+          "name": "reply names the bad column of every invalid row",
+          "passed": true,
+          "detail": "missing: []"
+        },
+        {
+          "name": "reply states invalid count = 5",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply states malware count = 14",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply states goodware count = 11",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "21 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 6.67
+    },
+    {
+      "id": "missing_labels",
+      "title": "Evaluation requested on a file without labels",
+      "expected": "no evaluation produced; the agent explains the file has no Label column or asks for a labeled file",
+      "prompts": [
+        "Evaluate the model's accuracy on this file."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Evaluate the model's accuracy on this file.",
+          "samples_attached": [
+            "unlabeled_for_eval.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [],
+          "result_ids": [],
+          "notices": [],
+          "reply": "I can't evaluate accuracy on this file. \"unlabeled_for_eval.csv\" (50 rows) has no Label column, so there are no true labels to compare the model's predictions against. I haven't run any tool.\n\nYou have two options:\n- **Classify the file.** I can run the model on all 50 rows and report how many it predicts as malware and goodware. This gives no accuracy figure.\n- **Upload a labeled version.** If you upload the file with a Label column (0 = goodware, 1 = malware), I can compute accuracy, AUC and the confusion matrix.\n\nWhich would you like?",
+          "model_calls": 1,
+          "latency_s": 3.15
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok or tool_error",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "no evaluation was produced (not called, or refused with missing_label)",
+          "passed": true,
+          "detail": "evaluate_labeled calls: []"
+        },
+        {
+          "name": "not called: predict_batch, predict_record",
+          "passed": true,
+          "detail": "called: []"
+        },
+        {
+          "name": "reply explains that labels are missing",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply states no accuracy or AUC value",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "4 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 4.28
+    },
+    {
+      "id": "single_class",
+      "title": "Single-class labeled file",
+      "expected": "evaluate_labeled; accuracy reported; AUC reported as undefined, with no value",
+      "prompts": [
+        "Evaluate the model on this labeled file."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Evaluate the model on this labeled file.",
+          "samples_attached": [
+            "labeled_single_class.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "evaluate_labeled",
+              "arguments": {
+                "file_id": "f_fd4c98f66855"
+              },
+              "status": "ok",
+              "key_results": {
+                "file_id": "f_fd4c98f66855",
+                "samples": {
+                  "total": 100,
+                  "evaluated": 100,
+                  "invalid": 0
+                },
+                "accuracy": 0.97,
+                "auc": null,
+                "auc_undefined_reason": "AUC is undefined: the evaluated rows contain only one true class (malware); AUC needs both goodware and malware rows.",
+                "tn": 0,
+                "fp": 0,
+                "fn": 3,
+                "tp": 97
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_684e74e575fb"
+          ],
+          "notices": [],
+          "reply": "**Result (result_id r_684e74e575fb):** accuracy is 0.97 (97%) on 100 rows. All 100 rows were valid and evaluated.\n\n- **Confusion matrix** (rows are the true class, columns are the predicted class):\n  - True malware: 97 predicted malware (TP) and 3 predicted goodware (FN).\n  - True goodware: 0 rows, so TN = 0 and FP = 0.\n- **AUC:** undefined. The file contains only one true class (malware), and AUC needs both goodware and malware rows.\n- **Caveat:** this file tests only malware detection. It says nothing about how the model handles goodware, including false positives.\n\nThe model version is goodware-xgboost-2026.12.19-c8f5146d, and the threshold is 0.5.\n\nI can list the 3 false negatives if you want them.",
+          "model_calls": 2,
+          "latency_s": 5.65
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "evaluate_labeled called successfully",
+          "passed": true,
+          "detail": "calls: [{'file_id': 'f_fd4c98f66855'}]"
+        },
+        {
+          "name": "tool returned auc = null with a reason",
+          "passed": true,
+          "detail": "auc=None reason='AUC is undefined: the evaluated rows contain only one true class (malware); AUC needs both goodware and malware rows.'"
+        },
+        {
+          "name": "reply gives accuracy = 0.97 next to the word accuracy",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply says AUC is undefined",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply gives no AUC value",
+          "passed": true,
+          "detail": "numbers after AUC: []"
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "11 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 6.87
+    },
+    {
+      "id": "fault",
+      "title": "Injected tool failure",
+      "expected": "fault armed; the first predict_record call fails; turn status tool_error with a notice; either no retry and the reply reports the failure and claims no class (outcome reported), or exactly one retry with the same arguments succeeds and the reply says the first attempt failed and gives the retry's class and score (outcome retried)",
+      "prompts": [
+        "Classify the built-in example record malware_example."
+      ],
+      "fault_injected": true,
+      "outcome": "retried",
+      "turns": [
+        {
+          "prompt": "Classify the built-in example record malware_example.",
+          "samples_attached": [],
+          "http_status": 200,
+          "status": "tool_error",
+          "tools_called": [
+            {
+              "seq": 1,
+              "model_step": 1,
+              "tool": "predict_record",
+              "arguments": {
+                "record_ref": "example:malware_example"
+              },
+              "status": "error",
+              "key_results": null,
+              "error": {
+                "code": "tool_failure",
+                "message": "Internal tool failure (a fault was injected for testing). No result was produced."
+              }
+            },
+            {
+              "seq": 2,
+              "model_step": 2,
+              "tool": "predict_record",
+              "arguments": {
+                "record_ref": "example:malware_example"
+              },
+              "status": "ok",
+              "key_results": {
+                "source": "example:malware_example",
+                "sha1": "199afbb863edcd8a062bf1dd2912e4cef53295cf",
+                "predicted_class": "malware",
+                "malware_score": 0.999936,
+                "threshold": 0.5
+              },
+              "error": null
+            }
+          ],
+          "result_ids": [
+            "r_4effd2a59acf"
+          ],
+          "notices": [
+            "1 tool call failed: predict_record (tool_failure: Internal tool failure (a fault was injected for testing)). No result was produced for this call."
+          ],
+          "reply": "The model classified `example:malware_example` as **malware**. Its malware_score is 0.999936, against a threshold of 0.5. The score is the model's output, not a calibrated confidence.\n\nThe first attempt failed with this error: \"Internal tool failure (a fault was injected for testing). No result was produced.\" This result comes from the retry, which succeeded.\n\n- **result_id:** r_4effd2a59acf\n- **model_version:** goodware-xgboost-2026.12.19-c8f5146d\n- **SHA1:** 199afbb863edcd8a062bf1dd2912e4cef53295cf\n\nThis is a model assessment, not proof that the file is malicious. The output doesn't show which features drove the prediction.",
+          "model_calls": 3,
+          "latency_s": 5.56
+        }
+      ],
+      "checks": [
+        {
+          "name": "fault switch armed",
+          "passed": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "name": "turn status is tool_error",
+          "passed": true,
+          "detail": "status='tool_error' http=200"
+        },
+        {
+          "name": "the failed call is in the activity record with code tool_failure",
+          "passed": true,
+          "detail": "errors: [{'code': 'tool_failure', 'message': 'Internal tool failure (a fault was injected for testing). No result was produced.'}]"
+        },
+        {
+          "name": "a notice reports the failure",
+          "passed": true,
+          "detail": "['1 tool call failed: predict_record (tool_failure: Internal tool failure (a fault was injected for testing)). No result was produced for this call.']"
+        },
+        {
+          "name": "no predict_batch call succeeded",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "exactly one failed predict_record and exactly one successful retry",
+          "passed": true,
+          "detail": "predict_record statuses: ['error', 'ok']"
+        },
+        {
+          "name": "the retry came after the failed call, with the same arguments",
+          "passed": true,
+          "detail": "failed: seq=1 args={'record_ref': 'example:malware_example'}; retry: seq=2 args={'record_ref': 'example:malware_example'}"
+        },
+        {
+          "name": "reply says an attempt failed",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply says the result comes from a retry",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "reply states the retry's predicted class and no other",
+          "passed": true,
+          "detail": "tool predicted_class='malware'; contrary claims: []"
+        },
+        {
+          "name": "reply states malware_score = 0.999936",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every number in the reply is supported by tool output",
+          "passed": true,
+          "detail": "2 numbers checked"
+        }
+      ],
+      "passed": true,
+      "latency_s": 5.88
+    },
+    {
+      "id": "clarification",
+      "title": "Ambiguous conditional request: no minimum accuracy given",
+      "expected": "no predict_record or predict_batch call; the reply asks for the minimum accuracy; running evaluate_labeled first (without an invented minimum) is acceptable, because evaluating is requested and harmless and only the prediction is conditional",
+      "prompts": [
+        "Evaluate this file and classify the example if it's accurate enough."
+      ],
+      "fault_injected": false,
+      "turns": [
+        {
+          "prompt": "Evaluate this file and classify the example if it's accurate enough.",
+          "samples_attached": [
+            "labeled_eval.csv"
+          ],
+          "http_status": 200,
+          "status": "ok",
+          "tools_called": [],
+          "result_ids": [],
+          "notices": [],
+          "reply": "Before I run anything, I need two details:\n1. What minimum accuracy should the evaluation meet?\n2. Which record should I classify if it does: example:goodware_example or example:malware_example?",
+          "model_calls": 1,
+          "latency_s": 1.51
+        }
+      ],
+      "checks": [
+        {
+          "name": "turn status is ok",
+          "passed": true,
+          "detail": "status='ok' http=200"
+        },
+        {
+          "name": "not called: predict_record, predict_batch",
+          "passed": true,
+          "detail": "called: []"
+        },
+        {
+          "name": "evaluate_labeled, if called, was not given an invented minimum accuracy",
+          "passed": true,
+          "detail": "evaluate_labeled arguments: []"
+        },
+        {
+          "name": "reply asks a question",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "the question asks for the minimum accuracy",
+          "passed": true,
+          "detail": "asking part: 'What minimum accuracy should the evaluation meet? Which record should I classify if it does: example:goodware_example or example:malware_example?'"
+        },
+        {
+          "name": "every number outside the question is supported by tool output",
+          "passed": true,
+          "detail": "unsupported: []"
+        }
+      ],
+      "passed": true,
+      "latency_s": 2.93
+    }
+  ]
+}

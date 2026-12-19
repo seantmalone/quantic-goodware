@@ -1,0 +1,130 @@
+{
+  "source": "gh run view <id> --json conclusion,headSha,url,jobs,createdAt,displayTitle,event,headBranch (jobs trimmed to name and conclusion)",
+  "captured_utc": "2026-12-19",
+  "runs": [
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-19T19:44:32Z",
+      "displayTitle": "feat(agent): allow one disclosed retry of a failed tool call; fault s…",
+      "event": "push",
+      "headBranch": "main",
+      "headSha": "5162e545289c831e1005c2172491a01a46e233f6",
+      "jobs": [
+        {
+          "name": "lint",
+          "conclusion": "success"
+        },
+        {
+          "name": "test",
+          "conclusion": "success"
+        },
+        {
+          "name": "docker",
+          "conclusion": "success"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "success"
+        },
+        {
+          "name": "smoke",
+          "conclusion": "success"
+        }
+      ],
+      "url": "https://github.com/seantmalone/quantic-goodware/actions/runs/50531496004"
+    },
+    {
+      "conclusion": "failure",
+      "createdAt": "2026-12-19T19:49:57Z",
+      "displayTitle": "test: deliberate failure to demonstrate that a red test job blocks de…",
+      "event": "push",
+      "headBranch": "main",
+      "headSha": "3e12d85ab70f58314761bfee31b3aeba404bf08a",
+      "jobs": [
+        {
+          "name": "lint",
+          "conclusion": "failure"
+        },
+        {
+          "name": "test",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "docker",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "smoke",
+          "conclusion": "skipped"
+        }
+      ],
+      "url": "https://github.com/seantmalone/quantic-goodware/actions/runs/50532034006"
+    },
+    {
+      "conclusion": "failure",
+      "createdAt": "2026-12-19T19:50:29Z",
+      "displayTitle": "test: make the deliberate failure a test failure (the previous commit…",
+      "event": "push",
+      "headBranch": "main",
+      "headSha": "334469ee763f8b981735a03406180f8eb552603b",
+      "jobs": [
+        {
+          "name": "lint",
+          "conclusion": "success"
+        },
+        {
+          "name": "test",
+          "conclusion": "failure"
+        },
+        {
+          "name": "docker",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "smoke",
+          "conclusion": "skipped"
+        }
+      ],
+      "url": "https://github.com/seantmalone/quantic-goodware/actions/runs/50532092660"
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-19T19:53:33Z",
+      "displayTitle": "test: remove the deliberate failure (gate evidence captured in CI run…",
+      "event": "push",
+      "headBranch": "main",
+      "headSha": "2186e8593c1d340c08010ce63f6dd29ea09ee7e7",
+      "jobs": [
+        {
+          "name": "lint",
+          "conclusion": "success"
+        },
+        {
+          "name": "test",
+          "conclusion": "success"
+        },
+        {
+          "name": "docker",
+          "conclusion": "success"
+        },
+        {
+          "name": "deploy",
+          "conclusion": "success"
+        },
+        {
+          "name": "smoke",
+          "conclusion": "success"
+        }
+      ],
+      "url": "https://github.com/seantmalone/quantic-goodware/actions/runs/50532394352"
+    }
+  ]
+}

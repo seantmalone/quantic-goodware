@@ -5,13 +5,16 @@ This repository holds a machine-learning model that classifies Windows PE files 
 | Document | Contents |
 |---|---|
 | [evaluation-and-design.md](evaluation-and-design.md) | Data preparation, CV results for all seven models, selection, hold-out metrics, agent and app design, tool schemas, AI model choice, limitations |
-| [agent-evaluation.md](agent-evaluation.md) | Ten scenarios run against the deployed agent with the real AI model |
-| [deployed.md](deployed.md) | Live URL, start-up delay, limits, what to try |
+| [agent-evaluation.md](agent-evaluation.md) | Ten scenarios run against the deployed agent with the real AI model: 10/10 scenarios and 91/91 checks passed |
+| [deployed.md](deployed.md) | Live URL (with the access link), start-up delay, limits, what to try |
+| [docs/evidence/ci-gate.md](docs/evidence/ci-gate.md) | CI runs showing that failing commits were not deployed |
 | [ai-tooling.md](ai-tooling.md) | How AI coding tools were used |
 | [docs/demo-script.md](docs/demo-script.md) | Script and checklist for the narrated video |
 | [samples/README.md](samples/README.md) | Sample records and CSVs |
 
-Demo video: <!-- PENDING:video_link -->
+**Demo video: to be added** (the narrated video is recorded last; its link goes here). <!-- PENDING:video_link -->
+
+Live app: https://goodware-agent.onrender.com (the access link is in [deployed.md](deployed.md#live-url)). Source: [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware) (public).
 
 ## Results at a glance
 
@@ -54,16 +57,16 @@ Where each requirement of the brief is met. "E&D" is [evaluation-and-design.md](
 | FP/FN explained correctly; scores not called calibrated; no invented explanations | E&D §9.4; system prompt in `src/goodware/agent/prompt.py` | |
 | Activity record of tools called | E&D §9.3 | shown under every answer |
 | Flask app with chat and CSV upload | E&D §10.1; `src/goodware/web/` | [Quick start](#quick-start) |
-| Hosted on a free tier with a public URL; limitations documented | [deployed.md](deployed.md); E&D §13 | live URL |
+| Hosted on a free tier with a public URL; limitations documented | [deployed.md](deployed.md); E&D §13 | live URL and access link in [deployed.md](deployed.md#live-url); [screenshots](#screenshots) |
 | No personal API key needed; secrets server-side only | E&D §10.2; [.env.example](.env.example) | |
 | Upload type, schema and size validation; uploaded content is data; agent limited to project tools | E&D §10.2, §10.3 | `tests/test_validation.py`, `tests/test_web_api.py` |
 | Request, upload and tool-call limits; timeouts; session isolation | E&D §9.7, §10.2, §10.3 | `tests/test_agent_loop.py`, `tests/test_web_access.py` |
 | `/health`; logging without credentials; model loading and start-up | E&D §8, §10.1, §10.2 | `GET /health` |
-| Gated CI/CD; hosting auto-deploy off; post-deployment smoke test | E&D §12; `.github/workflows/ci.yml`, `render.yaml` | GitHub Actions runs; gate evidence in `docs/evidence/` <!-- PENDING:gate_evidence --> |
+| Gated CI/CD; hosting auto-deploy off; post-deployment smoke test | E&D §12; `.github/workflows/ci.yml`, `render.yaml` | [docs/evidence/ci-gate.md](docs/evidence/ci-gate.md): a failing test commit had `docker`, `deploy` and `smoke` skipped and the live `/health` kept the previous commit |
 | Unit, integration, agent and required-case tests | E&D §12; `tests/` | `make test` |
-| Agent evaluation with the real AI model, at least eight scenarios | [agent-evaluation.md](agent-evaluation.md) | `reports/agent_eval.json` |
+| Agent evaluation with the real AI model, at least eight scenarios | [agent-evaluation.md](agent-evaluation.md): ten scenarios, 10/10 scenarios and 91/91 checks passed on the deployed build | `reports/agent_eval.json` |
 | README, `deployed.md`, `evaluation-and-design.md`, `agent-evaluation.md`, `ai-tooling.md`, env template, sample CSVs, model artifact | this repository | |
-| Narrated 8–10 minute video | [docs/demo-script.md](docs/demo-script.md) (checklist of every narration item) | video link above |
+| Narrated 8–10 minute video | [docs/demo-script.md](docs/demo-script.md) (checklist of every narration item) | video link above (to be added) |
 
 ## Quick start
 
@@ -232,6 +235,7 @@ Template: [.env.example](.env.example) (no secrets). Blank values count as unset
 make test       # whole suite, no network, no AI-model calls (scripted model)
 make ci         # lint + tests with the coverage floor, as CI does
 .venv/bin/python scripts/check_docs.py   # numbers in these documents against reports/*.json
+.venv/bin/python scripts/render_agent_eval.py   # regenerate the results table in agent-evaluation.md
 ```
 
 The suite covers unit tests (schema, validation, features, metrics, class mapping, artifact, selection rule), integration tests through the Flask test client (`/api/predict`, upload, batch, evaluation, results, access gate, rate limits, an agent request through `/api/chat`), agent tests with a scripted model (dispatch, argument validation, both conditional branches, limits, model and tool failures with no success reported for a failed call), and the brief's required cases (malformed and missing features, missing labels, single-class file, tool failure). Details: E&D §12.
@@ -249,7 +253,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs **lint → test → docker → 
 ```text
 train.py, eval.py              model development and the single hold-out evaluation
 scripts/                       data fetch/split/EDA, artifact parity, sample builder, Render
-                               provisioning/deploy/smoke, container check, memory soak, docs check
+                               provisioning/deploy/smoke, container check, memory soak, live agent
+                               evaluation and its results table, docs check
 src/goodware/data/             schema, CSV and record validation, split
 src/goodware/ml/               feature pipelines, model registry, PyTorch MLP, CV search, metrics, artifact
 src/goodware/tools/            the four tools, dispatcher and schemas, session store, metrics, memory guard
@@ -257,11 +262,30 @@ src/goodware/agent/            agent loop, system prompt, Anthropic client wrapp
 src/goodware/web/              Flask app, routes, access gate, rate limiter, templates, static files
 tests/                         pytest suite
 models/                        production.joblib and production.json (committed)
-reports/                       split, EDA, CV results, selection, hold-out, parity (committed)
+reports/                       split, EDA, CV results, selection, hold-out, parity, memory soak,
+                               live agent evaluation (committed)
 samples/                       example records and sample CSVs
-docs/                          project brief, design spec, demo script
+docs/                          project brief, design spec, demo script, CI gate evidence
+                               (docs/evidence/), screenshots (docs/screenshots/)
 Dockerfile, gunicorn.conf.py, wsgi.py, render.yaml, .github/workflows/ci.yml
 ```
+
+## Screenshots
+
+Taken from the deployed app (build `2186e85`) on 2026-12-19, using the **Try it** buttons and the prompts in [docs/demo-script.md](docs/demo-script.md).
+
+| | |
+|---|---|
+| [Access page](docs/screenshots/01-access-page.png) | The bare URL without the token: "Access key required" |
+| [Single prediction](docs/screenshots/02-single-prediction-activity.png) | `predict_record` on `example:malware_example`: reply, prediction card and the activity record (arguments, step, status, key results) |
+| [Batch follow-up](docs/screenshots/03-batch-with-follow-up.png) | After a 200-row batch, "List the first 10 rows predicted malware." answered from the stored result with `get_result` |
+| [Conditional: evaluation](docs/screenshots/04a-conditional-met-evaluation-card.png) | Labeled evaluation card (accuracy 98.20%, AUC, confusion matrix, minimum 98% met) and the prediction that followed |
+| [Conditional: steps](docs/screenshots/04b-conditional-met-steps.png) | Activity record: `evaluate_labeled` at step 1, `predict_record` at step 2 |
+| [Conditional: withheld](docs/screenshots/05-conditional-withheld.png) | Minimum 99% not met: no prediction, and the reply says why |
+| [Invalid rows](docs/screenshots/06-invalid-rows.png) | `batch_with_invalid_rows.csv`: 14 malware, 11 goodware, 5 invalid rows listed with reasons |
+| [Result page](docs/screenshots/07-results-page.png) | `/results/<id>` for the batch: counts, filters, per-row table, CSV download |
+
+![Conditional task: step labels in the activity record](docs/screenshots/04b-conditional-met-steps.png)
 
 ## Limitations
 

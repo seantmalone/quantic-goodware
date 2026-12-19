@@ -1,7 +1,7 @@
 """The deliverable documents agree with reports/*.json, models/production.json and the code.
 
-Placeholders for results that do not exist yet (``{{LIVE_URL}}``, ``PENDING:``) are allowed
-here; ``scripts/check_docs.py --final`` fails on them before submission.
+Placeholders (``{{LIVE_URL}}``, ``PENDING:``) are allowed by ``check_docs.run(final=False)``;
+``--final`` fails on all of them except the demo video link (``ALLOWED_PENDING``).
 """
 
 from __future__ import annotations
@@ -22,7 +22,14 @@ def test_documents_match_reports_and_code():
 
 def test_final_mode_counts_placeholders_as_errors():
     errors, pending = check_docs.run(final=True)
-    assert set(pending) <= set(errors)
+    allowed = tuple(check_docs.ALLOWED_PENDING)
+    assert {p for p in pending if not p.endswith(allowed)} <= set(errors)
+
+
+def test_only_the_video_link_may_stay_pending_in_final_mode():
+    errors, pending = check_docs.run(final=True)
+    assert errors == []
+    assert all(p.endswith(tuple(check_docs.ALLOWED_PENDING)) for p in pending)
 
 
 def test_unknown_number_is_flagged():

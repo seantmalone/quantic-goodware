@@ -15,7 +15,12 @@ Checks:
 3. Relative links resolve to existing files and, for ``#anchors`` into markdown, to a heading;
    backticked repository paths exist (dataset files under ``data/`` are generated, skipped).
 4. ``{{LIVE_URL}}`` / ``PENDING:`` markers and not-yet-created files are reported; with
-   ``--final`` they are errors.
+   ``--final`` they are errors, except the markers in ``ALLOWED_PENDING`` (the demo video link,
+   added by the author after recording), which must appear exactly once, in README.md.
+5. The live agent-evaluation results: the generated block in agent-evaluation.md equals what
+   ``scripts/render_agent_eval.py`` renders from ``reports/agent_eval.json``, and the pass
+   figures quoted in the text (scenarios and checks, written ``n/N``) match the JSON.
+6. A tokenized live link (``?access=<token>``) appears only in deployed.md.
 """
 
 from __future__ import annotations
@@ -36,13 +41,11 @@ DOCS = [
     "ai-tooling.md",
     "docs/demo-script.md",
 ]
-# Files the documents name that are produced later (live evaluation, gate evidence).
-PENDING_PATHS = {
-    "scripts/agent_eval.py",
-    "reports/agent_eval.json",
-    "docs/evidence",
-    "docs/evidence/",
-}
+# Files the documents name that are produced later (none left; kept for future use).
+PENDING_PATHS: set[str] = set()
+# Markers still allowed by --final: the video is recorded and linked by the author last.
+ALLOWED_PENDING = {"PENDING:video_link"}
+TOKEN_LINK_RE = re.compile(r"\?access=(?!\$|<|…|\.\.\.)[A-Za-z0-9_\-]{16,}")
 GENERATED_PREFIXES = ("data/", "reports/cv/", ".venv/", ".cache/")
 MARKER_RE = re.compile(r"\{\{LIVE_URL\}\}|PENDING:[\w-]+")
 DECIMAL_RE = re.compile(r"(?<![\d.])0\.\d{4,6}(?!\d)")
@@ -128,6 +131,13 @@ def expectations() -> list[tuple[str, str]]:
         "twelve",
     ]
     n = words[len(agent_eval.SCENARIOS)]
+    # Pass figures from the live run.
+    import render_agent_eval
+
+    sp, st, cp, ct = render_agent_eval.counts(_json("reports/agent_eval.json"))
+    for doc in ("agent-evaluation.md", README, DEMO, E_D):
+        pats.append((doc, re.escape(f"{sp}/{st} scenarios")))
+        pats.append((doc, re.escape(f"{cp}/{ct} checks")))
     pats += [
         ("agent-evaluation.md", rf"\b{n} scripted scenarios"),
         (README, rf"\b{n.capitalize()} scenarios run against"),
@@ -246,10 +256,32 @@ def run(final: bool = False) -> tuple[list[str], list[str]]:
         pending += link_pending
         for marker in MARKER_RE.findall(text):
             pending.append(f"{doc}: placeholder {marker}")
+    errors += agent_eval_errors(texts)
+    for doc, text in texts.items():
+        if doc != DEPLOYED and TOKEN_LINK_RE.search(text):
+            errors.append(f"{doc}: contains a tokenized live link; keep it in {DEPLOYED} only")
+    allowed_hits = [(doc, m) for doc, text in texts.items() for m in MARKER_RE.findall(text)]
+    for marker in ALLOWED_PENDING:
+        where = [doc for doc, m in allowed_hits if m == marker]
+        if where and where != [README]:
+            errors.append(f"{marker} must appear once, in {README}; found in {where}")
     pending = list(dict.fromkeys(pending))
     if final:
-        errors += pending
+        errors += [p for p in pending if not p.endswith(tuple(ALLOWED_PENDING))]
     return errors, pending
+
+
+def agent_eval_errors(texts: dict[str, str]) -> list[str]:
+    """The generated results block in agent-evaluation.md matches reports/agent_eval.json."""
+    import render_agent_eval
+
+    block = render_agent_eval.render(_json("reports/agent_eval.json"))
+    current = render_agent_eval.current_block(texts["agent-evaluation.md"])
+    if current is None:
+        return ["agent-evaluation.md: generated agent_eval block markers not found"]
+    if current != block:
+        return ["agent-evaluation.md: results block is stale; run scripts/render_agent_eval.py"]
+    return []
 
 
 def main(argv: list[str] | None = None) -> int:

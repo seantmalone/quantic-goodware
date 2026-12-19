@@ -4,9 +4,9 @@ This page gives the live URL of the malware/goodware agent, what to expect when 
 
 ## Live URL
 
-**{{LIVE_URL}}**
+**[https://goodware-agent.onrender.com/?access=IpdTNF28U2K5fza2_-EqG1CMhsv7aSH9u6RxgvCImxU](https://goodware-agent.onrender.com/?access=IpdTNF28U2K5fza2_-EqG1CMhsv7aSH9u6RxgvCImxU)**
 
-The link carries a shared access token (`?access=…`). Open it once: the app sets a cookie and removes the token from the address bar, so later visits to the same host work without it. No personal API key is needed; the AI model's key is a server-side secret.
+The link carries a shared access token (`?access=…`). Open it once: the app sets a cookie and removes the token from the address bar, so later visits to the same host work without it. Opening the bare host, https://goodware-agent.onrender.com/, without the token shows an "Access key required" page (HTTP 401) where the token can be pasted instead. No personal API key is needed; the AI model's key is a server-side secret.
 
 | Item | Value |
 |---|---|
@@ -14,11 +14,13 @@ The link carries a shared access token (`?access=…`). Open it once: the app se
 | Health check | `/health` on the same host (open, no token): status, model version, threshold and the deployed git commit |
 | Production model | `goodware-xgboost-2026.12.19-c8f5146d` (XGBoost, threshold 0.5) |
 | AI model | Claude Sonnet 5.5 (`claude-sonnet-5-5`), effort `medium` |
-| Deploys | Only from the CI `deploy` job after lint, tests and the container check pass; Render auto-deploy is off |
+| Deployed build | `2186e85` (`/health → git_commit`), the build the [agent evaluation](agent-evaluation.md) ran against |
+| Source | Public repository [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware), branch `main` |
+| Deploys | Only from the CI `deploy` job after lint, tests and the container check pass; Render auto-deploy is off. Evidence that a failing commit was not deployed: [docs/evidence/ci-gate.md](docs/evidence/ci-gate.md) |
 
 ## Start-up delay
 
-Render's free plan stops a service after 15 minutes without traffic. The app can ping its own `/health` every 10 minutes to stay awake (`KEEP_ALIVE_URL`), but Render does not guarantee that this keeps a free service running. If the service has gone to sleep, the first request waits while it starts again; this typically takes up to about a minute, and the page loads normally afterwards. If the page times out, reload it once.
+Render's free plan stops a service after 15 minutes without traffic. The app pings its own `/health` every 10 minutes to stay awake (`KEEP_ALIVE_URL` is set to `https://goodware-agent.onrender.com/health`), but Render does not guarantee that this keeps a free service running, and a restart (for example after a redeploy or a platform event) also starts from cold. If the service has gone to sleep, the first request waits while it starts again; this typically takes up to about a minute, and the page loads normally afterwards. If the page times out, reload it once.
 
 A chat answer itself usually takes several seconds, longer when the agent makes two or three tool calls. The turn limit is 120 seconds.
 
@@ -40,7 +42,7 @@ Large uploads are processed one at a time to stay inside 512 MB, so a near-limit
 
 ## What to try
 
-The **Try it** panel on the right fills in a message and attaches the right sample file; check the message and press **Send**. Under each answer, the activity record lists every tool call with its arguments, status and key results. Every result has a link to a full per-row view with filters and a CSV download.
+The **Try it** panel on the right fills in a message and attaches the right sample file; check the message and press **Send**. Under each answer, the activity record lists every tool call with its arguments, status and key results. Every result has a link to a full per-row view with filters and a CSV download. Screenshots of each step below, taken from this deployment, are listed in [README.md](README.md#screenshots).
 
 ### 1. Single-record classification
 
@@ -65,7 +67,7 @@ To enter your own record, use **Paste a record** (a JSON object with the 27 inpu
 ### 3. Labeled evaluation with conditional prediction
 
 1. In **Evaluate, then classify if accuracy is high enough**, leave the minimum at 98 and click the button (attaches `labeled_eval.csv`, 500 labeled rows). Send.
-   Expected: `evaluate_labeled` with `min_accuracy: 98` (or `0.98`; both mean 98%), which returns sample counts, the confusion matrix, accuracy, AUC and `meets_min_accuracy: true`; then, as a separate step (the activity record labels it step 2), `predict_record` for `example:malware_example`.
+   Expected: `evaluate_labeled` with `min_accuracy: 98` (or `0.98`; both mean 98%), which returns sample counts, the confusion matrix, accuracy, AUC and `meets_min_accuracy: true`; then, as a separate step (the activity record labels it step 2), `predict_record` for `example:malware_example` ([screenshot](docs/screenshots/04b-conditional-met-steps.png)).
 2. Send: "Evaluate the same labeled file again with a minimum accuracy of 99%. If it is met, classify example:malware_example; otherwise do not classify it and tell me why."
    Expected: `evaluate_labeled` with `min_accuracy: 99` returns `meets_min_accuracy: false`; no `predict_record` call; the reply says no prediction was made and quotes the accuracy and the minimum.
 3. Follow-up: "How many false negatives were there, and which rows?"

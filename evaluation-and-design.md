@@ -330,8 +330,8 @@ Defined once in `src/goodware/tools/registry.py → TOOL_SPECS`, which drives bo
 | Tool (brief's name) | Arguments | Behaviour | Returns to the model |
 |---|---|---|---|
 | `predict_record` (Single Record Prediction Tool) | exactly one of `record` (object with the 27 inputs) or `record_ref` (`example:<name>` or `file:<file_id>#<row>`, 1-based) | Validates names, types and permitted empties against the saved schema; rejects `Label`; scores one row | `source`, `sha1`, `predicted_class`, `predicted_code`, `malware_score`, `threshold`, `model_version`, `result_id`, a note that the score is not calibrated |
-| `predict_batch` (Batch Prediction Tool) | `file_id` (required) | Validates the file, scores valid rows in 500-row chunks, keeps invalid rows with a reason | `counts` {malware, goodware, invalid, total}, first 5 rows, up to 3 invalid-row reasons, `result_id`, `download_path`, invalid-row policy |
-| `evaluate_labeled` (Labeled Data Evaluation Tool) | `file_id` (required), `min_accuracy` (optional; 0–1 is a fraction, above 1 up to 100 a percentage) | Requires a `Label` column (0/1); computes confusion counts, accuracy and AUC in code | `samples` {total, evaluated, invalid}, true class counts, class mapping, named confusion matrix and tn/fp/fn/tp, `accuracy`, `auc` or `null` with `auc_undefined_reason`, `min_accuracy`, `meets_min_accuracy`, `result_id`, `download_path` |
+| `predict_batch` (Batch Prediction Tool) | `file_id` (required) | Validates the file, scores valid rows in 500-row chunks, keeps invalid rows with a reason | `counts` {malware, goodware, invalid, total}, first 5 rows, up to 10 invalid rows with reasons, `result_id`, `download_path`, invalid-row policy |
+| `evaluate_labeled` (Labeled Data Evaluation Tool) | `file_id` (required), `min_accuracy` (optional; 0–1 is a fraction, above 1 up to 100 a percentage) | Requires a `Label` column (0/1); computes confusion counts, accuracy and AUC in code | `samples` {total, evaluated, invalid}, up to 10 invalid rows with reasons, true class counts, class mapping, named confusion matrix and tn/fp/fn/tp, `accuracy`, `auc` or `null` with `auc_undefined_reason`, `min_accuracy`, `meets_min_accuracy`, `result_id`, `download_path` |
 | `get_result` (follow-ups) | `result_id` (required); filters `predicted_class`, `outcome` (true/false positive/negative), `status` (valid/invalid), `row_numbers`; `limit` 1–50 (default 20) | Reads a stored result of this session; filters combine with AND | `total_matches`, up to `limit` rows, the stored summary (capped at 6,000 bytes) |
 
 Rules that apply to every tool:
@@ -352,7 +352,7 @@ The brief's third task: evaluate a labeled file, and classify an unlabeled recor
 - **No prediction after a failed evaluation.** If `evaluate_labeled` fails (and its one permitted retry, if made, fails too) or returns no accuracy, the prompt forbids the prediction, and the failure notice (9.6) is shown regardless.
 - **Ambiguity gets a question.** No file, several candidate files, no minimum, or no record to classify: the model asks one short question and calls no tool. The live evaluation's `clarification` scenario checks this with the real model; it also accepts an `evaluate_labeled` call without a minimum first, because evaluating was requested and is harmless, but never a prediction or an invented minimum.
 
-With the bundled `samples/labeled_eval.csv` the model scores 491 of 500 correct, so a 98% minimum permits the prediction and 99% withholds it. Both outcomes are tested with a scripted model in CI (`tests/test_agent_loop.py`) and with the real model in [agent-evaluation.md](agent-evaluation.md).
+With the bundled `samples/labeled_eval.csv` the model scores 491 of 500 correct, so a 98% minimum permits the prediction and 99% withholds it. Both outcomes are tested with a scripted model in CI (`tests/test_agent_loop.py`) and with the real model in [agent-evaluation.md](agent-evaluation.md) (scenarios 3, 4 and 10; the live run passed 10/10 scenarios and 91/91 checks). Screenshots from the deployed app: [the evaluation card](docs/screenshots/04a-conditional-met-evaluation-card.png), [the step 1 / step 2 labels](docs/screenshots/04b-conditional-met-steps.png) and [the withheld prediction](docs/screenshots/05-conditional-withheld.png).
 
 ### 9.6 Errors and notices
 
@@ -384,7 +384,7 @@ The agent uses **Claude Sonnet 5.5** (`claude-sonnet-5-5`) through the Anthropic
 Reasons, and where they are judgement rather than measurement:
 
 - The task is tool selection, argument filling and faithful reporting over short JSON summaries. It needs reliable tool use and instruction following, not the largest model. A Sonnet-class model is cheaper and faster per turn than an Opus-class one, which matters with a $50 project budget and a 120 s turn limit on a 0.1-CPU host.
-- `medium` effort is the default level. Higher effort adds latency and tokens per turn; lower effort risks skipped steps in the two-step conditional task. I did not run a comparison across effort levels; the live scenarios in [agent-evaluation.md](agent-evaluation.md) are the check that `medium` is sufficient.
+- `medium` effort is the default level. Higher effort adds latency and tokens per turn; lower effort risks skipped steps in the two-step conditional task. I did not run a comparison across effort levels; the live scenarios in [agent-evaluation.md](agent-evaluation.md) are the check that `medium` is sufficient (10/10 scenarios and 91/91 checks passed on the deployed build, after the trial-run fixes described there).
 - The Anthropic SDK supports strict tool schemas, prompt caching and structured stop reasons (refusal, pause, max tokens), which the loop handles explicitly.
 
 ## 10. Web application, security and limits
@@ -395,13 +395,13 @@ Flask app factory (`src/goodware/web/app.py`), server-rendered templates with va
 
 | Route | Purpose |
 |---|---|
-| `GET /` | Chat page: thread with an activity record under each answer, "Try it" presets, CSV upload, "Paste a record", sample downloads |
+| `GET /` | Chat page: thread with an activity record under each answer, "Try it" presets, CSV upload, "Paste a record", sample downloads ([screenshot](docs/screenshots/02-single-prediction-activity.png)) |
 | `POST /api/chat` | One agent turn: `{message, attachments: [file_id, …]}` |
 | `POST /api/upload` | CSV upload (multipart field `file`) |
 | `POST /api/record` | Store a pasted JSON record (validated) as a one-row file; returns a `record_ref` |
 | `POST /api/samples/<name>` | Copy a bundled sample into the session |
 | `POST /api/predict` | Direct model route (no language model): a record, `{"record": …}` or `{"record_ref": …}` |
-| `GET /results/<id>` and `/results/<id>.csv` | Per-row result view with filters, and the CSV download |
+| `GET /results/<id>` and `/results/<id>.csv` | Per-row result view with filters, and the CSV download ([screenshot](docs/screenshots/07-results-page.png)) |
 | `GET /health` | Status, model version, threshold, git commit, whether the language model is configured (open, no token) |
 | `GET/POST /access` | Access form for a browser without the token link |
 | `POST /api/session/new` | Discard this session's files, results and history |
@@ -458,9 +458,9 @@ Tests (`tests/`, run with `make test`; `make cov` adds an 87% line-coverage floo
 - `deploy` runs only on a push to `main` and only if `lint`, `test` and `docker` all succeeded for that commit (`needs: [lint, test, docker]`, `if: success() && …`). It asks the Render API to deploy that exact commit and waits until `/health` reports it.
 - `smoke` runs after `deploy`: `/health` must report the deployed commit and model version, `/api/predict` without a token must get 401, and a token-authenticated prediction of the example record must succeed. The outcome is written to the run summary.
 - Render auto-deploy is off (`render.yaml → autoDeployTrigger: "off"`, enforced by `scripts/provision_render.py`), so the `deploy` job is the only path to the live service.
-- Pull requests run lint, test and docker; documentation-only changes (`**.md`, `docs/**`) do not trigger the workflow, to save metered Actions minutes on a private repository.
+- Pull requests run lint, test and docker; documentation-only changes (`**.md`, `docs/**`) do not trigger the workflow, to keep Actions usage light.
 
-Evidence of the gate blocking a deploy (a deliberately failing commit with `deploy` skipped) is to be added under `docs/evidence/`. <!-- PENDING:gate_evidence -->
+**Evidence that the gate works** ([docs/evidence/ci-gate.md](docs/evidence/ci-gate.md), with the run links, a JSON capture of the job results and screenshots): a deliberately failing test (commit `334469e`, run 50532092660) failed `test`, so `docker`, `deploy` and `smoke` were skipped and the live `/health` kept reporting the previous commit `5162e54`; an earlier deliberate failure was caught one job sooner, in `lint`. The revert (`2186e85`, run 50532394352) passed all five jobs and was deployed and smoke-tested.
 
 ## 13. Limitations and next steps
 

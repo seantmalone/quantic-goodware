@@ -1,7 +1,7 @@
 name: ci
 
-# The repo is private and Actions minutes are metered: run only on main and PRs,
-# skip documentation-only changes, and cancel superseded runs.
+# Keep Actions usage light: run only on main and PRs, skip documentation-only changes, and
+# cancel superseded runs.
 #
 # Gate: lint -> test -> docker -> deploy -> smoke. `deploy` runs only for a push to main and
 # only when lint, test (with the coverage floor) and the container check all succeeded for

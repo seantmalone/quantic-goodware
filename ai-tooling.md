@@ -18,13 +18,14 @@ The work followed the spec's phases (skeleton, data, training and selection, too
 
 ## What the author decided
 
-The author set the scope and confirmed the design decisions recorded in the spec on 2026-12-18: solo project, Claude Sonnet 5.5 as the agent model with a $50 spending ceiling, a shared-token link for access, Render's free tier with auto-deploy off, `FirstSeenDate` excluded, `SHA1` used as a group key rather than a feature, and light use of metered GitHub Actions minutes. The author sets the spending limit on the API key, holds the deployment secrets, records the video, and decides when to publish the repository.
+The author set the scope and confirmed the design decisions recorded in the spec on 2026-12-18: solo project, Claude Sonnet 5.5 as the agent model with a $50 spending ceiling, a shared-token link for access, Render's free tier with auto-deploy off, `FirstSeenDate` excluded, `SHA1` used as a group key rather than a feature, and light use of metered GitHub Actions minutes. The author sets the spending limit on the API key, holds the deployment secrets and records the video. The repository was made public on 2026-12-19 so that the free Render service could build from it without a GitHub connection; it contains no secrets (gitleaks runs in CI).
 
 ## What was checked independently of the code that produced it
 
 - **Reproducibility**: repeated fits reproduced their CV scores exactly; the committed artifact was re-scored in a clean `python:3.12-slim` container on a different architecture with only the runtime requirements (`reports/parity.json`: same AUC, accuracy and confusion matrix).
 - **Leakage**: the split report asserts that no `SHA1` group is in both parts; the hold-out file's checksum is recorded with the evaluation; commit order shows the selection was frozen before the hold-out was scored ([evaluation-and-design.md, section 6.5](evaluation-and-design.md#65-commit-order-evidence-that-the-selection-was-frozen-first)).
-- **Agent behaviour**: deterministic tests with a scripted model in CI, and a separate live run against the deployed app with the real model whose checks compare every number in the reply with the tool output ([agent-evaluation.md](agent-evaluation.md)).
+- **Agent behaviour**: deterministic tests with a scripted model in CI, and a separate live run against the deployed app with the real model whose checks compare every number in the reply with the tool output ([agent-evaluation.md](agent-evaluation.md): 10/10 scenarios, 91/91 checks).
+- **Deployment gate**: deliberately failing commits were pushed to show that a red job stops the deploy ([docs/evidence/ci-gate.md](docs/evidence/ci-gate.md)).
 - **Documents**: `scripts/check_docs.py` compares the numbers quoted in these documents with `reports/*.json`, `models/production.json` and the code defaults, and checks that links resolve.
 - **Deployment**: the container check and post-deployment smoke test run in CI on every deployable commit.
 
@@ -38,6 +39,7 @@ The author set the scope and confirmed the design decisions recorded in the spec
 
 - **Training budgets.** The first training run was planned under a two-hour limit with small search budgets; it had to be stopped and rerun with budgets set from timed single fits ([evaluation-and-design.md, section 5.3](evaluation-and-design.md#53-the-superseded-first-run)). Timing a fit before choosing budgets would have avoided that.
 - **Environment surprises found late.** Importing PyTorch before fitting LightGBM or XGBoost in one process aborted on macOS, so each search now runs in its own subprocess. A near-limit upload exceeded the 512 MB container limit, which was found only by running the production image under that limit (`3cc53ee`, [evaluation-and-design.md, section 11](evaluation-and-design.md#11-memory-on-a-512-mb-host)).
+- **Live-model behaviour found only by running it.** Trial runs of the agent evaluation on a local instance found a check that rejected a correct clarifying request, a reply that listed only the three invalid rows the tool previewed, and an unplanned retry after the injected failure. Each was fixed before the final run (details in [agent-evaluation.md, section 3](agent-evaluation.md#3-reading-the-results)); the scripted-model tests could not have shown these.
 - **A rule changed after seeing results.** The tie-break fix above was correct, but it was made after the CV results were known and it changed the selected model. It is disclosed in full; a rule tested on synthetic ties before the real run would have avoided the situation.
 
 ## Responsibility

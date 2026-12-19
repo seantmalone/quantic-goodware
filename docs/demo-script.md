@@ -5,8 +5,8 @@ This is the script for the narrated screen-share the brief requires: what to sho
 ## Before recording
 
 - Open the live app with the token link from [deployed.md](../deployed.md) a few minutes early, so the service is awake. Click **New session** for a clean thread.
-- Tabs ready: the app; `evaluation-and-design.md` on GitHub at section 5.1 (CV table) and section 7 (hold-out); the architecture diagram (section 9.1); `agent-evaluation.md` results; GitHub Actions with one green run (all five jobs) and the deliberately failing run with `deploy` skipped (`docs/evidence/`); Render service settings showing auto-deploy off.
-- A terminal in the repository with the virtual environment installed, ready to run `make test` live (about 25 seconds), and `curl -s <base>/health` ready.
+- Tabs ready: the app; `evaluation-and-design.md` on GitHub at section 5.1 (CV table) and section 7 (hold-out); the architecture diagram (section 9.1); `agent-evaluation.md` results; GitHub Actions with the green run 50532394352 (all five jobs) and the deliberately failing run 50532092660 with `docker`, `deploy` and `smoke` skipped (links in [docs/evidence/ci-gate.md](evidence/ci-gate.md)); Render service settings showing auto-deploy off.
+- A terminal in the repository with the virtual environment installed, ready to run `make test` live (about 30 seconds), and `curl -s <base>/health` ready.
 - Keep secrets off screen: do not show `.env`, the Render environment page, GitHub secrets, or the full token link (crop or blur the address bar if it still shows `?access=`).
 - Zoom the browser so the activity record under each answer is readable.
 - Timing: the free host answers a chat turn in roughly 5–20 seconds, so the script uses seven live agent turns. Speak over the wait; skip the "if time allows" lines when behind.
@@ -106,17 +106,17 @@ If time allows: point to the injected tool failure (scenario 9) and the missing-
 
 Show: `agent-evaluation.md`, results table.
 
-Say: "Separately from the mocked tests, I ran ten scenarios against the deployed app with the real model: the three tasks, both conditional outcomes, follow-ups, invalid input, missing labels, a single-class file, an injected tool failure, and an ambiguous request where the agent has to ask for the minimum accuracy. Code checks each one: which tools were called, with which arguments and in which step, and whether every number in the reply matches the tool output." Then read the pass rate, model and date from the table, and name any failure pattern it lists.
+Say: "Separately from the mocked tests, I ran ten scenarios against the deployed app with the real model: the three tasks, both conditional outcomes, follow-ups, invalid input, missing labels, a single-class file, an injected tool failure, and an ambiguous request where the agent has to ask for the minimum accuracy. Code checks each one: which tools were called, with which arguments and in which step, and whether every number in the reply matches the tool output. On the deployed build all passed: 10/10 scenarios and 91/91 checks, with Claude Sonnet 5.5 on 19 December. In the failure scenario the agent retried once and said that the first attempt had failed. This wasn't the first attempt: trial runs on a local instance found three problems, a check that was too strict, an invalid-row preview that was too short, and an unplanned retry, and those were fixed before this run."
 
 ### 8:10–9:05 Tests, CI gate and smoke test
 
 Show, in order:
-1. In the terminal, run `make test` live (about 25 seconds; all tests pass).
+1. In the terminal, run `make test` live (about 30 seconds; all tests pass).
    Say while it runs: "Unit tests for schema, validation, metrics and class mapping; integration tests through the Flask app; agent tests with a scripted model covering both conditional branches, the same-step refusal and a tool failure, asserting that no success is reported for a failed call. CI also runs lint and a coverage floor of 87%."
 2. GitHub Actions, the green run: lint → test → docker → deploy → smoke.
    Say: "Deploy needs lint, test and the container check to pass for the same commit, and only runs on main."
-3. The deliberately failing run: a failed job and `deploy` and `smoke` skipped.
-   Say: "When a test fails, deploy is skipped, and Render's auto-deploy is off, so there's no other path to production."
+3. The deliberately failing run (50532092660): `test` failed; `docker`, `deploy` and `smoke` skipped.
+   Say: "When a test fails, deploy is skipped, and Render's auto-deploy is off, so there's no other path to production. After this run the live /health still reported the previous commit."
 4. The smoke job's summary table, and `curl -s <base>/health` in the terminal showing the deployed commit and model version.
    Say: "After each deploy the smoke test checks /health reports the new commit, that the access gate is on, and that a real prediction works."
 
