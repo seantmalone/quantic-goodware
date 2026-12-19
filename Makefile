@@ -94,3 +94,12 @@ reproduce: data eda train
 # reproduce the hold-out metrics.
 parity:
 	$(PY) scripts/check_artifact_parity.py
+
+# Live agent evaluation against a running app with the real AI model (costs API calls):
+#   make agent-eval BASE_URL=https://... (APP_ACCESS_TOKEN and ADMIN_TOKEN from the environment)
+# Writes reports/agent_eval.json; EVAL_OUT=... writes elsewhere.
+.PHONY: agent-eval
+EVAL_OUT ?= reports/agent_eval.json
+agent-eval:
+	@test -n "$(BASE_URL)" || { echo "BASE_URL is required, e.g. make agent-eval BASE_URL=https://..."; exit 2; }
+	$(PY) scripts/agent_eval.py --base-url "$(BASE_URL)" --out "$(EVAL_OUT)"
