@@ -425,6 +425,18 @@ def test_clarification_asks_for_minimum_and_does_not_predict():
         "the question asks for the minimum accuracy",
         "every number outside the question is supported by tool output",
     }
+    # observed live: a short question, then the details as a numbered request
+    listed = turn(
+        "The request is ambiguous on two points. Which are they?\n\nPlease tell me:\n"
+        "1. The minimum accuracy the model must reach.\n2. The example record to classify.",
+        prompt=CLARIFY_PROMPT,
+    )
+    assert failed(ae.s_clarification([listed], ctx_for([listed]))) == []
+    report_only = turn("Accuracy 95.75% meets the minimum. Which file next?", prompt=CLARIFY_PROMPT)
+    assert failed(ae.s_clarification([report_only], ctx_for([report_only]))) == [
+        "the question asks for the minimum accuracy",
+        "every number outside the question is supported by tool output",
+    ]
     off_topic = turn("Which file do you mean?", prompt=CLARIFY_PROMPT)
     assert failed(ae.s_clarification([off_topic], ctx_for([off_topic]))) == [
         "the question asks for the minimum accuracy"

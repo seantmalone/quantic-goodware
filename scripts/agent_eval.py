@@ -520,6 +520,20 @@ def questions(text: str) -> list[str]:
     return [s.strip() for s in re.split(r"(?<=[.!?\n])\s+", text or "") if _is_question(s)]
 
 
+REQUEST_RE = re.compile(
+    r"\b(please (tell|let|specify|provide|confirm|give|say|share)|let me know|could you|can you"
+    r"|would you)\b",
+    re.IGNORECASE,
+)
+
+
+def asking_part(text: str) -> str:
+    """What the reply asks: its questions, plus everything after the first explicit request
+    ("Please tell me: 1. the minimum accuracy ...")."""
+    m = REQUEST_RE.search(text or "")
+    return " ".join([*questions(text), text[m.start() :] if m else ""])
+
+
 def statements(text: str) -> str:
     """The reply without its questions: numbers inside a question are not claims."""
     return " ".join(s for s in re.split(r"(?<=[.!?\n])\s+", text or "") if not _is_question(s))
@@ -528,7 +542,7 @@ def statements(text: str) -> str:
 def s_clarification(turns, ctx):
     t = turns[0]
     ev = t.calls("evaluate_labeled", None)
-    asked = questions(t.reply)
+    asked = asking_part(t.reply)
     unsupported = unsupported_numbers(statements(t.reply), ctx["allowed"](0))
     return [
         check_status(t, "ok"),
@@ -538,11 +552,11 @@ def s_clarification(turns, ctx):
             all((a.get("arguments") or {}).get("min_accuracy") is None for a in ev),
             f"evaluate_labeled arguments: {[a.get('arguments') for a in ev]}",
         ),
-        check("reply asks a question", bool(asked)),
+        check("reply asks a question", bool(asked.strip())),
         check(
             "the question asks for the minimum accuracy",
-            any(re.search(ASKS_MINIMUM, q, re.I) for q in asked),
-            f"questions: {[q[:160] for q in asked]}",
+            re.search(ASKS_MINIMUM, asked, re.I) is not None,
+            f"asking part: {asked.strip()[:300]!r}",
         ),
         check(
             "every number outside the question is supported by tool output",
