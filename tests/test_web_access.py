@@ -203,3 +203,10 @@ def test_debug_without_token_disables_gate(tmp_path):
     env = {"DATA_DIR": str(tmp_path), "FLASK_DEBUG": "1"}
     app = create_app(env=env, model=FakeModel(), background=False)
     assert app.test_client().get("/").status_code == 200
+
+
+def test_blank_web_settings_mean_unset():
+    env = {"RATE_CHAT_PER_MIN": "", "SESSION_TTL_SECONDS": " ", "ADMIN_TOKEN": "", "GIT_SHA": ""}
+    s = settings_from_env(env)
+    assert (s.rate_chat_per_min, s.session_ttl_seconds) == (10, 6 * 3600)
+    assert s.admin_token is None and s.git_sha == "dev"

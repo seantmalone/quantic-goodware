@@ -6,6 +6,8 @@
   per UTC day, app-wide), ``AGENT_TURN_TIMEOUT_SECONDS`` (120, checked before each model
   call), ``AGENT_MAX_HISTORY_MESSAGES`` (60)
 - ``ANTHROPIC_API_KEY`` is read by the SDK itself and never handled here.
+
+A variable set to an empty or blank string counts as unset (its default applies).
 """
 
 from __future__ import annotations
@@ -45,24 +47,30 @@ class LLMSettings:
         )
 
 
+def _get(env: Mapping[str, str], name: str, default):
+    """The variable's value, or ``default`` when it is unset or blank (``FOO=""``)."""
+    value = env.get(name, "").strip()
+    return value if value else default
+
+
 def llm_settings_from_env(env: Mapping[str, str] = os.environ) -> LLMSettings:
-    effort = env.get("LLM_EFFORT", DEFAULT_EFFORT)
+    effort = _get(env, "LLM_EFFORT", DEFAULT_EFFORT)
     if effort not in EFFORT_LEVELS:
         raise ValueError(f"LLM_EFFORT must be one of {EFFORT_LEVELS}")
     return LLMSettings(
-        model=env.get("LLM_MODEL", DEFAULT_MODEL),
+        model=_get(env, "LLM_MODEL", DEFAULT_MODEL),
         effort=effort,
-        max_tokens=int(env.get("LLM_MAX_TOKENS", DEFAULT_MAX_TOKENS)),
-        timeout_seconds=float(env.get("LLM_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)),
-        max_retries=int(env.get("LLM_MAX_RETRIES", DEFAULT_MAX_RETRIES)),
+        max_tokens=int(_get(env, "LLM_MAX_TOKENS", DEFAULT_MAX_TOKENS)),
+        timeout_seconds=float(_get(env, "LLM_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)),
+        max_retries=int(_get(env, "LLM_MAX_RETRIES", DEFAULT_MAX_RETRIES)),
     )
 
 
 def agent_config_from_env(env: Mapping[str, str] = os.environ) -> AgentConfig:
     d = AgentConfig()
     return AgentConfig(
-        max_tool_calls_per_turn=int(env.get("AGENT_MAX_TOOL_CALLS", d.max_tool_calls_per_turn)),
-        daily_model_call_cap=int(env.get("AGENT_DAILY_CALL_CAP", d.daily_model_call_cap)),
-        turn_timeout_seconds=float(env.get("AGENT_TURN_TIMEOUT_SECONDS", d.turn_timeout_seconds)),
-        max_history_messages=int(env.get("AGENT_MAX_HISTORY_MESSAGES", d.max_history_messages)),
+        max_tool_calls_per_turn=int(_get(env, "AGENT_MAX_TOOL_CALLS", d.max_tool_calls_per_turn)),
+        daily_model_call_cap=int(_get(env, "AGENT_DAILY_CALL_CAP", d.daily_model_call_cap)),
+        turn_timeout_seconds=float(_get(env, "AGENT_TURN_TIMEOUT_SECONDS", d.turn_timeout_seconds)),
+        max_history_messages=int(_get(env, "AGENT_MAX_HISTORY_MESSAGES", d.max_history_messages)),
     )

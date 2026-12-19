@@ -138,6 +138,29 @@ def test_settings_from_env():
     assert agent_config_from_env({}).max_tool_calls_per_turn == 8
 
 
+def test_blank_env_values_mean_unset():
+    blank = dict.fromkeys(
+        [
+            "LLM_MODEL",
+            "LLM_EFFORT",
+            "LLM_MAX_TOKENS",
+            "LLM_TIMEOUT_SECONDS",
+            "LLM_MAX_RETRIES",
+            "AGENT_MAX_TOOL_CALLS",
+            "AGENT_DAILY_CALL_CAP",
+            "AGENT_TURN_TIMEOUT_SECONDS",
+            "AGENT_MAX_HISTORY_MESSAGES",
+        ],
+        "",
+    )
+    assert llm_settings_from_env(blank) == llm_settings_from_env({})
+    assert agent_config_from_env(blank) == agent_config_from_env({})
+    spaces = {"LLM_EFFORT": "  ", "AGENT_DAILY_CALL_CAP": " ", "LLM_MAX_TOKENS": "\t"}
+    assert llm_settings_from_env(spaces).effort == "medium"
+    assert llm_settings_from_env(spaces).max_tokens == 16000
+    assert agent_config_from_env(spaces).daily_model_call_cap == 400
+
+
 def test_system_prompt_covers_required_rules():
     p = SYSTEM_PROMPT
     for phrase in [
