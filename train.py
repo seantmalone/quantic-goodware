@@ -114,15 +114,25 @@ SINGLE_FIT_TIMINGS = {
 }
 BUDGET_NOTE = (
     "Final budgets (configurations per model): Logistic Regression 30, Decision Tree 40,"
-    " Random Forest 24, PyTorch MLP 40 (full grid), XGBoost 20, LightGBM 40, CatBoost 10."
-    " Timed single fits on one training fold (see single_fit_timings_s) set them: with early"
+    " Random Forest 36 (24 in the main search plus the 12-configuration extension described in"
+    " random_forest_extension), PyTorch MLP 40 (full grid), XGBoost 20, LightGBM 40, CatBoost"
+    " 10. Timed single fits on one training fold (see single_fit_timings_s) set them: with early"
     " stopping, XGBoost takes ~200-600 s and CatBoost ~550 s per fit single-threaded on 2.6k"
     " sparse columns, Random Forest up to ~700 s (600 trees, max_features 0.1), against ~35-60 s"
-    " for LightGBM; the budgets keep the whole run to roughly five hours with 10 parallel"
-    " single-threaded fits. The boosters use early stopping on an inner 10% split of each"
-    " training fold (patience 50; at most 3,000 trees for LightGBM, 2,000 for XGBoost and"
-    " CatBoost) instead of searching the number of trees; the MLP stops on its own inner split"
-    " (patience 5, at most 60 epochs)."
+    " for LightGBM. With 10 parallel single-threaded fits the measured wall clock of this run"
+    " was {total_s:,.1f} s (about {hours:.1f} hours; per step in wall_clock). The boosters use"
+    " early stopping on an inner 10% split of each training fold (patience 50; at most 3,000"
+    " trees for LightGBM, 2,000 for XGBoost and CatBoost) instead of searching the number of"
+    " trees; the MLP stops on its own inner split (patience 5, at most 60 epochs)."
+)
+NONDETERMINISM_NOTE = (
+    "All fits are single-threaded with fixed seeds (scikit-learn random_state, XGBoost/LightGBM"
+    " random_state with LightGBM deterministic=True, CatBoost random_seed, torch.manual_seed"
+    " with one thread), so repeated runs on the same machine and library versions give the same"
+    " scores. Checked during development: a repeated Decision Tree search and two fits of the"
+    " selected XGBoost configuration reproduced their scores exactly, and the feature-set"
+    " exploration gave identical results in two runs. Other machines or library versions can"
+    " differ in the last digits."
 )
 # History, recorded for transparency. The first run (2026-12-18, commit a738f09) used budgets
 # sized for a two-hour limit: 20/20/12/6/16/20/8 configurations, tree counts searched with caps
@@ -774,7 +784,9 @@ def step_select() -> None:
             "seed": SEED,
             "excluded_features": ["Label", "SHA1", "FirstSeenDate"],
             "budgets": {m: results[m]["search"]["budget"] for m in MODELS},
-            "budget_note": BUDGET_NOTE,
+            "budget_note": BUDGET_NOTE.format(
+                total_s=wall["total_s"], hours=wall["total_s"] / 3600
+            ),
             "random_forest_extension": RF_EXTENSION_NOTE if rf_ext_path.exists() else None,
             "superseded_first_run": {
                 "note": "first run under a two-hour limit; stopped and rerun with larger"
@@ -782,13 +794,7 @@ def step_select() -> None:
                 "results": SUPERSEDED_FIRST_RUN,
             },
             "single_fit_timings_s": SINGLE_FIT_TIMINGS,
-            "nondeterminism": (
-                "All fits are single-threaded with fixed seeds (scikit-learn random_state,"
-                " XGBoost/LightGBM random_state with LightGBM deterministic=True, CatBoost"
-                " random_seed, torch.manual_seed with one thread), so repeated runs on the"
-                " same machine and library versions give the same scores; see the"
-                " determinism check in the P2 report."
-            ),
+            "nondeterminism": NONDETERMINISM_NOTE,
             "machine": machine(),
             "library_versions": library_versions(),
         },
