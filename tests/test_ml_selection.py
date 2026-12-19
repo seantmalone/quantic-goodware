@@ -49,6 +49,25 @@ def test_double_tie_broken_by_production(train):
     assert d["model"] == "b" and d["decided_by"] == "production"
 
 
+def test_production_tie_break_uses_margins_not_buckets(train):
+    # 186.9 vs 191.5 MB is within the 10 MB margin; 100 vs 105 ms within 10%: size decides.
+    d = train.select(
+        {
+            "a": result(0.9990, 0.9900, rss=186.9, latency=105, size=2_000_000),
+            "b": result(0.9990, 0.9900, rss=191.5, latency=100, size=1_000_000),
+        }
+    )
+    assert d["model"] == "b"
+    # A clear latency difference decides before size.
+    d = train.select(
+        {
+            "a": result(0.9990, 0.9900, rss=186.9, latency=50, size=2_000_000),
+            "b": result(0.9990, 0.9900, rss=191.5, latency=100, size=1_000_000),
+        }
+    )
+    assert d["model"] == "a"
+
+
 def test_light_imports():
     """The web app imports the wrapper without pulling in torch or the boosting libraries."""
     code = (

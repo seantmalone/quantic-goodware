@@ -13,7 +13,9 @@ so an interrupted run resumes; ``--fresh`` recomputes everything):
    prediction latency, serialized size and peak memory.
 3. ``first-seen``: the chosen feature set plus FirstSeenDate (days since 1970) on LightGBM
    with its tuned settings, same folds. Reported only; never selectable.
-4. ``select``: apply the selection rule (see ``select``), write reports/cv_results.json and
+4. ``measure``: re-measure all seven refitted pipelines' latency, peak memory and cold-load
+   time sequentially, so the production tie-break compares like with like.
+5. ``select``: apply the selection rule (see ``select``), write reports/cv_results.json and
    reports/selection.json.
 
 Each search runs in its own subprocess so PyTorch and the OpenMP-based boosters never share a
@@ -61,11 +63,25 @@ SELECTION = REPORTS_DIR / "selection.json"
 FEATURE_SET_MARGIN = 0.001  # AUC
 AUC_MARGIN = 0.001  # models within this of the best mean CV AUC are near-tied
 ACC_MARGIN = 0.001  # near-tied models within this of the best mean CV accuracy stay tied
-RSS_BUCKET_MB = 10  # peak-memory differences below this are treated as equal
+RSS_MARGIN_MB = 10  # peak-memory differences below this are treated as equal
+LATENCY_MARGIN = 0.10  # relative latency differences below this are treated as equal
 MEMORY_LIMIT_MB = 350  # comfortable ceiling for load + predict on the 512 MB host
 
 # Single fit on the first training fold (36,129 rows, numeric_text, one thread), measured
 # 2026-12-18 before setting the budgets. Seconds for the model fit; feature fit ~3-4 s more.
+# Changes to the selection procedure made after the CV results were seen and before any
+# hold-out data was read, recorded so the reasoning can be audited.
+RULE_REVISIONS = [
+    "The production tie-break first grouped peak RSS into fixed 10 MB buckets (floor division)."
+    " With LightGBM at 186.9 MB and XGBoost at 191.5 MB that put a 4.6 MB difference across a"
+    " bucket edge and decided the selection on it, contrary to the documented intent that"
+    " differences under 10 MB count as equal. It was changed to a margin relative to the lowest"
+    " value, and a 10% relative margin was added for latency so that small timing noise cannot"
+    " decide either; the artifact size remains the final criterion.",
+    "Production costs were re-measured for all seven models back to back after the searches"
+    " (step 'measure'), because the per-search measurements were taken under different machine"
+    " conditions (heavy memory pressure during the CatBoost search).",
+]
 SINGLE_FIT_TIMINGS = {
     "logistic_regression": {"alpha=1, l1_ratio=0": 2.1, "alpha=1, l1_ratio=1": 15.4},
     "decision_tree": {"defaults": 17.3},
@@ -310,6 +326,52 @@ def step_first_seen(jobs: int) -> None:
     )
 
 
+def step_measure(repeats: int = 3) -> None:
+    """Re-measure every model's production costs together, one at a time, after all searches.
+
+    The measurements taken at the end of each search ran while the machine was in whatever
+    state that search left it (during this run: heavy memory pressure late on). Measuring all
+    seven refitted pipelines back to back, sequentially, makes the tie-break comparison fair.
+    Each measurement is a fresh process that imports, loads the pipeline and predicts the same
+    1,000 development rows 5 times; the median over ``repeats`` processes is kept.
+    """
+    import os
+    import statistics
+
+    from goodware.ml.cv import CACHE_DIR, bench_subprocess, load_dev
+
+    X, _, _ = load_dev()
+    out: dict[str, Any] = {}
+    import joblib
+
+    for m in MODELS:
+        path = CACHE_DIR / "bench" / f"{m}.joblib"
+        pipeline = joblib.load(path)
+        runs = [bench_subprocess(pipeline, X, f"{m}_remeasure") for _ in range(repeats)]
+        out[m] = {
+            "latency_ms_per_1000_rows": round(
+                statistics.median(r["predict_seconds_median"] for r in runs) * 1000, 1
+            ),
+            "peak_rss_mb_load_and_predict_1000": statistics.median(r["peak_rss_mb"] for r in runs),
+            "cold_load_s": statistics.median(r["load_seconds"] for r in runs),
+            "runs": runs,
+        }
+        print(
+            f"  {m}: {out[m]['latency_ms_per_1000_rows']} ms/1k, "
+            f"{out[m]['peak_rss_mb_load_and_predict_1000']} MB peak",
+            flush=True,
+        )
+    _write(
+        CV_DIR / "production_measurements.json",
+        {
+            "method": step_measure.__doc__,
+            "load_average_at_end": os.getloadavg(),
+            "measured": now(),
+            "models": out,
+        },
+    )
+
+
 # ---------------------------------------------------------------- selection (no heavy imports)
 
 
@@ -321,8 +383,10 @@ def select(results: dict[str, dict[str, Any]]) -> dict[str, Any]:
        stay tied.
     3. Remaining ties: production considerations — models whose fresh-process peak RSS for
        load + predicting 1,000 rows exceeds ``MEMORY_LIMIT_MB`` are dropped; then lowest peak
-       RSS (in ``RSS_BUCKET_MB`` buckets; this also captures dependency weight, since the
-       library import counts), then lowest latency per 1,000 rows, then smallest artifact.
+       RSS, with models less than ``RSS_MARGIN_MB`` above the lowest counting as equal (this
+       also captures dependency weight, since the library import counts); then lowest latency
+       per 1,000 rows, with models within ``LATENCY_MARGIN`` (relative) of the fastest
+       counting as equal; then smallest serialized artifact.
     """
     auc = {m: r["selected"]["auc"]["mean"] for m, r in results.items()}
     acc = {m: r["selected"]["accuracy"]["mean"] for m, r in results.items()}
@@ -364,19 +428,17 @@ def select(results: dict[str, dict[str, Any]]) -> dict[str, Any]:
             ]
             pool = fits or near_acc
 
-            def key(m: str) -> tuple:
-                p = prod[m]
-                return (
-                    int(p["peak_rss_mb_load_and_predict_1000"] // RSS_BUCKET_MB),
-                    p["latency_ms_per_1000_rows"],
-                    p["serialized_bytes"],
-                )
-
-            chosen = min(pool, key=key)
+            rss = {m: prod[m]["peak_rss_mb_load_and_predict_1000"] for m in pool}
+            pool = [m for m in pool if rss[m] - min(rss.values()) < RSS_MARGIN_MB]
+            lat = {m: prod[m]["latency_ms_per_1000_rows"] for m in pool}
+            pool = [m for m in pool if lat[m] <= min(lat.values()) * (1 + LATENCY_MARGIN)]
+            chosen = min(pool, key=lambda m: prod[m]["serialized_bytes"])
             reasoning.append(
                 f"Still tied within {ACC_MARGIN} accuracy: {near_acc}. Tie-break 2: production"
                 f" considerations on a 512 MB host (peak RSS < {MEMORY_LIMIT_MB} MB required;"
-                f" then lower peak RSS in {RSS_BUCKET_MB} MB buckets, latency, artifact size): "
+                f" then lowest peak RSS, differences under {RSS_MARGIN_MB} MB counting as equal;"
+                f" then lowest latency, differences under {LATENCY_MARGIN:.0%} counting as equal;"
+                " then smallest artifact): "
                 + "; ".join(
                     f"{m}: {prod[m]['peak_rss_mb_load_and_predict_1000']} MB peak,"
                     f" {prod[m]['latency_ms_per_1000_rows']} ms/1k rows,"
@@ -392,6 +454,30 @@ def step_select() -> None:
     fs_doc = _read(CV_DIR / "feature_sets.json")
     results = {m: _read(CV_DIR / f"{m}.json") for m in MODELS}
     first_seen = _read(CV_DIR / "first_seen_date.json")
+    remeasured = CV_DIR / "production_measurements.json"
+    if remeasured.exists():  # fair, sequential re-measurement replaces the per-search figures
+        prod = _read(remeasured)
+        for m in MODELS:
+            p = results[m]["production"]
+            p["at_end_of_search"] = {
+                k: p[k]
+                for k in (
+                    "latency_ms_per_1000_rows",
+                    "peak_rss_mb_load_and_predict_1000",
+                    "cold_load_s",
+                )
+            }
+            for k in (
+                "latency_ms_per_1000_rows",
+                "peak_rss_mb_load_and_predict_1000",
+                "cold_load_s",
+            ):
+                p[k] = prod["models"][m][k]
+            p["measured"] = (
+                "re-measured for all models sequentially after the searches (median of 3 fresh"
+                " processes, each predicting 1,000 development rows 5 times, single thread);"
+                " joblib compress=3 size of the pipeline refitted on the whole development set"
+            )
     decision = select(results)
     chosen = decision["model"]
     r = results[chosen]
@@ -443,9 +529,11 @@ def step_select() -> None:
         "margins": {
             "auc": AUC_MARGIN,
             "accuracy": ACC_MARGIN,
-            "rss_bucket_mb": RSS_BUCKET_MB,
+            "rss_margin_mb": RSS_MARGIN_MB,
+            "latency_margin_relative": LATENCY_MARGIN,
             "memory_limit_mb": MEMORY_LIMIT_MB,
         },
+        "rule_revisions": RULE_REVISIONS,
         "decided_by": decision["decided_by"],
         "near_tied": decision["near_tied"],
         "reasoning": decision["reasoning"],
@@ -520,7 +608,7 @@ def _child(args: list[str]) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--step", choices=["feature-sets", "search", "first-seen", "select"])
+    ap.add_argument("--step", choices=["feature-sets", "search", "first-seen", "measure", "select"])
     ap.add_argument("--model", choices=list(MODELS))
     ap.add_argument("--jobs", type=int, default=10, help="parallel CV fits (1 thread each)")
     ap.add_argument("--fresh", action="store_true", help="recompute cached steps")
@@ -534,6 +622,8 @@ def main() -> None:
         return step_search(args.model, args.jobs)
     if args.step == "first-seen":
         return step_first_seen(args.jobs)
+    if args.step == "measure":
+        return step_measure()
     if args.step == "select":
         return step_select()
 
@@ -542,6 +632,7 @@ def main() -> None:
     plan = [(CV_DIR / "feature_sets.json", ["--step", "feature-sets", *jobs])]
     plan += [(CV_DIR / f"{m}.json", ["--step", "search", "--model", m, *jobs]) for m in MODELS]
     plan.append((CV_DIR / "first_seen_date.json", ["--step", "first-seen", *jobs]))
+    plan.append((CV_DIR / "production_measurements.json", ["--step", "measure"]))
     for output, child_args in plan:
         if output.exists() and not args.fresh:
             print(f"skip {output.relative_to(ROOT)} (exists; --fresh recomputes)", flush=True)
