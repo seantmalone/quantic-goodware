@@ -121,9 +121,10 @@ def test_claims_class_ignores_negated_sentences():
 # --- scenario checks on canned responses -----------------------------------------------------
 
 
-def act(seq, tool, arguments, key_results=None, status="ok", error=None, result_id=None):
+def act(seq, tool, arguments, key_results=None, status="ok", error=None, result_id=None, step=None):
     return {
         "seq": seq,
+        "model_step": seq if step is None else step,
         "tool": tool,
         "arguments": arguments,
         "status": status,
@@ -197,6 +198,23 @@ def test_conditional_met_requires_order_and_prediction():
     assert failed(ae.s_cond_met([t2], ctx_for([t2], files))) == [
         "predict_record ran after evaluate_labeled returned"
     ]
+    same_step = [activity[0], dict(activity[1], model_step=1)]
+    t3 = turn(reply, same_step, payloads, prompt=t.prompt)
+    assert failed(ae.s_cond_met([t3], ctx_for([t3], files))) == [
+        "predict_record was requested in a later model step than evaluate_labeled"
+    ]
+    # a prediction refused in step 1 and requested again in step 2 passes
+    refused = act(
+        2,
+        "predict_record",
+        {"record_ref": "example:goodware_example"},
+        status="refused",
+        step=1,
+        error={"code": "same_step_as_evaluation"},
+    )
+    recovered = [activity[0], refused, dict(activity[1], seq=3, model_step=2)]
+    t4 = turn(reply, recovered, payloads, prompt=t.prompt)
+    assert failed(ae.s_cond_met([t4], ctx_for([t4], files))) == []
 
 
 def test_conditional_not_met_requires_withheld_prediction():
@@ -377,8 +395,50 @@ def test_summary_and_redaction():
     assert ae.redact(json.dumps({"x": "tok-123456"}), ["tok-123456", None]) == '{"x": "[REDACTED]"}'
 
 
-def test_every_scenario_has_unique_id_and_nine_in_total():
-    assert len({s.id for s in ae.SCENARIOS}) == len(ae.SCENARIOS) == 9
+CLARIFY_PROMPT = "Evaluate this file and classify the example if it's accurate enough."
+
+
+def test_clarification_asks_for_minimum_and_does_not_predict():
+    evaluated = [act(1, "evaluate_labeled", {"file_id": "f1"}, EVAL_KEY)]
+    asks = turn(
+        "Accuracy is 95.75% (AUC 0.9912). **What minimum accuracy should I require before "
+        "classifying the example (for example 99%)?**",
+        evaluated, [eval_payload()], prompt=CLARIFY_PROMPT,
+    )  # fmt: skip
+    assert failed(ae.s_clarification([asks], ctx_for([asks]))) == []
+    no_tools = turn("Which minimum accuracy counts as accurate enough?", prompt=CLARIFY_PROMPT)
+    assert failed(ae.s_clarification([no_tools], ctx_for([no_tools]))) == []
+
+    guessed = turn(
+        "Accuracy 95.75% meets a 90% bar, so the example is predicted malware.",
+        [
+            act(1, "evaluate_labeled", {"file_id": "f1", "min_accuracy": 0.9}, EVAL_KEY),
+            act(2, "predict_record", {"record_ref": "example:malware_example"}),
+        ],
+        [eval_payload()],
+        prompt=CLARIFY_PROMPT,
+    )
+    assert set(failed(ae.s_clarification([guessed], ctx_for([guessed])))) == {
+        "not called: predict_record, predict_batch",
+        "evaluate_labeled, if called, was not given an invented minimum accuracy",
+        "reply asks a question",
+        "the question asks for the minimum accuracy",
+        "every number outside the question is supported by tool output",
+    }
+    off_topic = turn("Which file do you mean?", prompt=CLARIFY_PROMPT)
+    assert failed(ae.s_clarification([off_topic], ctx_for([off_topic]))) == [
+        "the question asks for the minimum accuracy"
+    ]
+
+
+def test_questions_and_statements_split():
+    text = "Accuracy is 0.95. Should I use 99%? **Or 98%?**"
+    assert ae.questions(text) == ["Should I use 99%?", "**Or 98%?**"]
+    assert ae.statements(text) == "Accuracy is 0.95."
+
+
+def test_every_scenario_has_unique_id_and_ten_in_total():
+    assert len({s.id for s in ae.SCENARIOS}) == len(ae.SCENARIOS) == 10
 
 
 def test_turn_record_keeps_tools_and_reply_but_not_payloads():
@@ -387,6 +447,7 @@ def test_turn_record_keeps_tools_and_reply_but_not_payloads():
     )
     rec = t.record()
     assert rec["reply"] == "hi" and rec["tools_called"][0]["tool"] == "get_result"
+    assert rec["tools_called"][0]["model_step"] == 1
     assert "results" not in rec
 
 

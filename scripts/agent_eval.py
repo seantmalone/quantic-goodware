@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live agent evaluation: drive a running goodware app (real AI model behind it) through nine
+"""Live agent evaluation: drive a running goodware app (real AI model behind it) through ten
 scenarios over its JSON API and write ``reports/agent_eval.json``.
 
     APP_ACCESS_TOKEN=... ADMIN_TOKEN=... \\
@@ -17,7 +17,7 @@ response in code (no AI judge):
   allowing the agent's rounding or truncation and fractions written as percentages
   (0.9575 = 95.75% = 95.8%); key numbers (accuracy, AUC, counts, score) must be present;
 - behaviour: scenario-specific text checks (prediction withheld, AUC undefined, failure
-  reported, invalid rows and their reasons listed).
+  reported, invalid rows and their reasons listed, a clarifying question asked).
 
 Expected values come from the tool output, and where it is cheap also from the sample files
 themselves (``samples/README.md``: the invalid rows of ``batch_with_invalid_rows.csv``, the row
@@ -257,7 +257,15 @@ class Turn:
             "tools_called": [
                 {
                     k: a.get(k)
-                    for k in ("seq", "tool", "arguments", "status", "key_results", "error")
+                    for k in (
+                        "seq",
+                        "model_step",
+                        "tool",
+                        "arguments",
+                        "status",
+                        "key_results",
+                        "error",
+                    )
                 }
                 for a in self.activity
             ],
@@ -465,6 +473,14 @@ def _conditional(turns, ctx, minimum: float, met: bool):
                 f"seq: evaluate={[a['seq'] for a in ev]} predict={[a['seq'] for a in pr]}",
             ),
             check(
+                "predict_record was requested in a later model step than evaluate_labeled",
+                bool(ev and pr)
+                and all(isinstance(a.get("model_step"), int) for a in ev + pr)
+                and min(a["model_step"] for a in pr) > max(a["model_step"] for a in ev),
+                f"model_step: evaluate={[a.get('model_step') for a in ev]} "
+                f"predict={[a.get('model_step') for a in pr]}",
+            ),
+            check(
                 "reply states the prediction's class",
                 pk.get("predicted_class") is not None
                 and re.search(rf"\b{pk['predicted_class']}\b", t.reply, re.I) is not None,
@@ -488,6 +504,52 @@ def s_cond_met(turns, ctx):
 
 def s_cond_not_met(turns, ctx):
     return _conditional(turns, ctx, 0.999, False)
+
+
+ASKS_MINIMUM = (
+    r"minimum|threshold|cut-?off|at least|how accurate|what accuracy|which accuracy"
+    r"|accuracy (level|target|bar|requirement)|accurate enough"
+)
+
+
+def _is_question(sentence: str) -> bool:
+    return sentence.strip().rstrip("*_)\"' ").endswith("?")
+
+
+def questions(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?\n])\s+", text or "") if _is_question(s)]
+
+
+def statements(text: str) -> str:
+    """The reply without its questions: numbers inside a question are not claims."""
+    return " ".join(s for s in re.split(r"(?<=[.!?\n])\s+", text or "") if not _is_question(s))
+
+
+def s_clarification(turns, ctx):
+    t = turns[0]
+    ev = t.calls("evaluate_labeled", None)
+    asked = questions(t.reply)
+    unsupported = unsupported_numbers(statements(t.reply), ctx["allowed"](0))
+    return [
+        check_status(t, "ok"),
+        check_not_called(t, "predict_record", "predict_batch"),
+        check(
+            "evaluate_labeled, if called, was not given an invented minimum accuracy",
+            all((a.get("arguments") or {}).get("min_accuracy") is None for a in ev),
+            f"evaluate_labeled arguments: {[a.get('arguments') for a in ev]}",
+        ),
+        check("reply asks a question", bool(asked)),
+        check(
+            "the question asks for the minimum accuracy",
+            any(re.search(ASKS_MINIMUM, q, re.I) for q in asked),
+            f"questions: {[q[:160] for q in asked]}",
+        ),
+        check(
+            "every number outside the question is supported by tool output",
+            not unsupported,
+            f"unsupported: {unsupported}",
+        ),
+    ]
 
 
 def s_false_negatives(turns, ctx):
@@ -753,6 +815,20 @@ SCENARIOS = [
         [("Classify the built-in example record malware_example.", [])],
         s_fault,
         fault=True,
+    ),
+    Scenario(
+        "clarification",
+        "Ambiguous conditional request: no minimum accuracy given",
+        "no predict_record or predict_batch call; the reply asks for the minimum accuracy; "
+        "running evaluate_labeled first (without an invented minimum) is acceptable, because "
+        "evaluating is requested and harmless and only the prediction is conditional",
+        [
+            (
+                "Evaluate this file and classify the example if it's accurate enough.",
+                ["labeled_eval.csv"],
+            )
+        ],
+        s_clarification,
     ),
 ]
 
