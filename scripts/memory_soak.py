@@ -21,6 +21,11 @@ Two phases:
     python scripts/memory_soak.py --phase http --url http://localhost:8099 \\
         --token localtesttoken123 --container gw-live
     python scripts/memory_soak.py --phase dispatch --image goodware:production
+    python scripts/memory_soak.py --phase both --out reports/memory_soak.json
+
+``--out`` writes a JSON report: date, image id and the commit it was built from, the memory
+limit, the test file, each step's peak and settled MiB, OOM-kill state, whether evaluation
+metrics were identical, and the overall peak.
 
 Standard library only on the host. Production cookies are ``Secure``; the driver clears the
 flag in its cookie jar so a session survives over plain http://localhost.
@@ -29,6 +34,7 @@ flag in its cookie jar so a session survives over plain http://localhost.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import http.cookiejar
 import json
 import subprocess
@@ -115,6 +121,35 @@ def oom_killed(container: str) -> str:
     ).stdout.strip()
 
 
+def inspect(ref: str, fmt: str) -> str:
+    return subprocess.run(
+        ["docker", "inspect", "--format", fmt, ref], capture_output=True, text=True
+    ).stdout.strip()
+
+
+def state(container: str) -> dict:
+    killed, _, status = oom_killed(container).partition(" ")
+    return {"container": container, "image_id": inspect(container, "{{.Image}}"),
+            "oom_killed": killed == "true", "status": status}  # fmt: skip
+
+
+def image_info(image: str) -> dict:
+    """Image id and build time; the source commit is the last commit before the build, since
+    a local build does not stamp GIT_COMMIT (``/health`` then reports ``dev``)."""
+    created = inspect(image, "{{.Created}}")
+    commit = subprocess.run(
+        ["git", "log", "-1", "--format=%h", f"--before={created}"],
+        cwd=ROOT, capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+    return {"ref": image, "id": inspect(image, "{{.Id}}"), "created": created,
+            "source_commit": commit or None}  # fmt: skip
+
+
+def step(phase: str, label: str, peak: float, settled: float, **extra) -> dict:
+    return {"phase": phase, "step": label, "peak_mib": round(peak, 1),
+            "settled_mib": round(settled, 1)} | extra  # fmt: skip
+
+
 # --- http phase ---------------------------------------------------------------------------
 
 
@@ -158,15 +193,15 @@ class Client:
         return f"{up['rows']} rows, row 1 {pred['predicted_class']} {pred['malware_score']}"
 
 
-def run_http(args, data: bytes) -> list[float]:
+def run_http(args, data: bytes) -> list[dict]:
     sampler = MemorySampler(args.container)
-    peaks = []
+    steps: list[dict] = []
     print(f"start: {docker_stats(args.container)}")
     for i in range(args.sessions):
         sampler.mark()
         what = Client(args.url, args.token).session(data)
         peak, now = sampler.read()
-        peaks.append(peak)
+        steps.append(step("http", f"session-{i + 1}", peak, now))
         print(f"http session {i + 1} ({what}): peak {peak:.0f} MiB, after {now:.0f} MiB; "
               f"docker stats {docker_stats(args.container)}")  # fmt: skip
     for round_ in range(args.concurrent_rounds):
@@ -182,20 +217,20 @@ def run_http(args, data: bytes) -> list[float]:
         for t in threads:
             t.join()
         peak, now = sampler.read()
-        peaks.append(peak)
+        steps.append(step("http", f"2-concurrent-{round_ + 1}", peak, now, ok=len(results)))
         print(
             f"http 2 concurrent sessions (round {round_ + 1}, {len(results)} ok): peak "
             f"{peak:.0f} MiB, after {now:.0f} MiB; docker stats {docker_stats(args.container)}"
         )
     sampler.stop()
     print(f"OOMKilled/status: {oom_killed(args.container)}")
-    return peaks
+    return steps
 
 
 # --- dispatch phase -----------------------------------------------------------------------
 
 
-def run_dispatch(args, data: bytes) -> list[float]:
+def run_dispatch(args, data: bytes, report: dict) -> list[dict]:
     name = args.soak_container
     subprocess.run(["docker", "rm", "-f", name], capture_output=True)
     subprocess.run(
@@ -204,14 +239,15 @@ def run_dispatch(args, data: bytes) -> list[float]:
         check=True, capture_output=True,
     )  # fmt: skip
     try:
-        return _drive_dispatch(args, name, data)
+        return _drive_dispatch(args, name, data, report)
     finally:
         print(f"soak container OOMKilled/status: {oom_killed(name)}")
+        report["containers"].append(state(name))
         if not args.keep:
             subprocess.run(["docker", "rm", "-f", name], capture_output=True)
 
 
-def _drive_dispatch(args, name: str, data: bytes) -> list[float]:
+def _drive_dispatch(args, name: str, data: bytes, report: dict) -> list[dict]:
     # The file goes in through docker cp; stdin carries go-ahead lines so the host can
     # read memory between steps without the process holding anything across them.
     with tempfile.TemporaryDirectory() as folder:
@@ -227,7 +263,7 @@ def _drive_dispatch(args, name: str, data: bytes) -> list[float]:
     )
     assert proc.stdin is not None and proc.stdout is not None
     sampler = MemorySampler(name)
-    peaks: list[float] = []
+    steps: list[dict] = []
     reference = None
     for line in proc.stdout:
         line = line.strip()
@@ -238,10 +274,10 @@ def _drive_dispatch(args, name: str, data: bytes) -> list[float]:
         elif line.startswith("END"):
             _, label, payload = line.split(" ", 2)
             peak, now = sampler.read()
-            peaks.append(peak)
             results = json.loads(payload)
             reference = reference or results[0]
             same = all(r == reference for r in results)
+            steps.append(step("dispatch", label, peak, now, metrics_identical=same))
             print(f"dispatch {label}: peak {peak:.0f} MiB, after {now:.0f} MiB; docker stats "
                   f"{docker_stats(name)}; metrics identical: {same}")  # fmt: skip
             if not same:
@@ -255,10 +291,12 @@ def _drive_dispatch(args, name: str, data: bytes) -> list[float]:
     sampler.stop()
     if reference:
         print(f"evaluation metrics: {json.dumps(reference)}")
+        report["evaluation_metrics"] = reference
     if proc.returncode != 0:
         print(f"inside process exited with {proc.returncode}")
-        peaks.append(float("inf"))
-    return peaks
+        report["dispatch_exit_code"] = proc.returncode
+        steps.append(step("dispatch", "exit", float("inf"), float("inf")))
+    return steps
 
 
 INSIDE_DRIVER = """
@@ -311,18 +349,43 @@ def main() -> int:
     p.add_argument("--max-rows", type=int, default=9999)
     p.add_argument("--limit-mib", type=float, default=400, help="pass/fail peak threshold")
     p.add_argument("--keep", action="store_true", help="keep the dispatch container")
+    p.add_argument("--out", type=Path, help="write a JSON report to this path")
     args = p.parse_args()
 
     data = build_csv(ROOT / "samples" / "labeled_eval.csv", args.target_mb * 1e6, args.max_rows)
-    print(f"test file: {data.count(b'\n') - 1} rows, {len(data) / 1e6:.1f} MB")
-    peaks: list[float] = []
+    rows = data.count(b"\n") - 1
+    print(f"test file: {rows} rows, {len(data) / 1e6:.1f} MB")
+    report: dict = {
+        "date": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "image": image_info(args.image),
+        "memory_limit_mib": 512,
+        "swap": False,
+        "file": {"bytes": len(data), "mb": round(len(data) / 1e6, 1), "rows": rows},
+        "sessions": args.sessions,
+        "concurrent_rounds": args.concurrent_rounds,
+        "containers": [],
+        "steps": [],
+    }
     if args.phase in ("http", "both"):
-        peaks += run_http(args, data)
+        report["steps"] += run_http(args, data)
+        report["containers"].append(state(args.container))
     if args.phase in ("dispatch", "both"):
-        peaks += run_dispatch(args, data)
-    worst = max(peaks) if peaks else 0.0
+        report["steps"] += run_dispatch(args, data, report)
+    worst = max((s["peak_mib"] for s in report["steps"]), default=0.0)
     verdict = "PASS" if worst <= args.limit_mib else "FAIL"
+    flags = [s["metrics_identical"] for s in report["steps"] if "metrics_identical" in s]
+    report |= {
+        "oom_killed": any(c["oom_killed"] for c in report["containers"]),
+        "metrics_identical": all(flags) if flags else None,
+        "peak_mib": worst,
+        "threshold_mib": args.limit_mib,
+        "verdict": verdict,
+    }
     print(f"{verdict}: highest peak {worst:.0f} MiB (threshold {args.limit_mib:.0f} MiB)")
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2) + "\n")
+        print(f"wrote {args.out}")
     return 0 if verdict == "PASS" else 1
 
 

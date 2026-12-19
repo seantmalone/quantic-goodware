@@ -264,6 +264,6 @@ Dockerfile, gunicorn.conf.py, wsgi.py, render.yaml, .github/workflows/ci.yml
 
 ## Limitations
 
-In short (full list in E&D §13): the data comes from one collection effort, so performance on other software is unknown; the threshold is the untuned 0.5 and scores are uncalibrated; XGBoost and LightGBM are statistically tied and the choice between them rests on a small latency difference; there is no explanation tool; the free-tier service loses sessions on restart and may need up to about a minute to wake; one worker processes large files one at a time to stay inside 512 MB.
+In short (full list in E&D §13): the data comes from one collection effort, so performance on other software is unknown; the threshold is the untuned 0.5 and scores are uncalibrated; XGBoost and LightGBM are statistically tied and the choice between them rests on a small latency difference; there is no explanation tool; the free-tier service loses sessions on restart and may need up to about a minute to wake; one worker processes large files one at a time to stay inside 512 MB (measured peak 382.5 MiB with near-limit uploads, [`reports/memory_soak.json`](reports/memory_soak.json)).
 
 A prediction is a model assessment of static features. It does not establish that software is safe to run.

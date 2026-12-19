@@ -8,7 +8,7 @@ Checks:
 
 1. Headline values built from ``reports/*.json``, ``models/production.json`` and code defaults
    (hold-out metrics and confusion matrix, the seven CV rows, top-3/bottom-2 narration, model
-   version, split row counts, upload and rate limits) appear in the named files.
+   version, split row counts, upload and rate limits, memory-soak peak) appear in the named files.
 2. Every number written as ``0.dddd`` (4-6 decimals) equals, at that precision, some value in
    the JSON reports or a difference between two reported means.
 3. Relative links resolve to existing files and, for ``#anchors`` into markdown, to a heading;
@@ -103,6 +103,9 @@ def expectations() -> list[tuple[str, str]]:
     fsd = cv["first_seen_date_comparison"]
     for key in ("with_first_seen_date", "without_first_seen_date"):
         lit.append((E_D, pm(fsd[key]["auc"]["mean"], fsd[key]["auc"]["sd"])))
+    soak = _json("reports/memory_soak.json")
+    peak = f"{soak['peak_mib']:.1f} MiB"
+    lit += [(E_D, f"overall peak was {peak}"), (README, f"measured peak {peak}")]
     pats = [(doc, re.escape(text)) for doc, text in lit]
     # The seven CV rows: name, AUC mean ± SD and accuracy mean ± SD on one table line.
     table = cv["table"]

@@ -1,0 +1,186 @@
+{
+  "date": "2026-12-19T19:09:23+00:00",
+  "image": {
+    "ref": "goodware:production",
+    "id": "sha256:404452cb3f06d4236d933316ea49404a476d666ca9aaa9c38d0855c94875d8ca",
+    "created": "2026-12-19T18:58:52.644622551Z",
+    "source_commit": "76cc8dd"
+  },
+  "memory_limit_mib": 512,
+  "swap": false,
+  "file": {
+    "bytes": 19500211,
+    "mb": 19.5,
+    "rows": 6013
+  },
+  "sessions": 8,
+  "concurrent_rounds": 2,
+  "containers": [
+    {
+      "container": "gw-live",
+      "image_id": "sha256:404452cb3f06d4236d933316ea49404a476d666ca9aaa9c38d0855c94875d8ca",
+      "oom_killed": false,
+      "status": "running"
+    },
+    {
+      "container": "gw-soak",
+      "image_id": "sha256:404452cb3f06d4236d933316ea49404a476d666ca9aaa9c38d0855c94875d8ca",
+      "oom_killed": false,
+      "status": "running"
+    }
+  ],
+  "steps": [
+    {
+      "phase": "http",
+      "step": "session-1",
+      "peak_mib": 334.5,
+      "settled_mib": 316.9
+    },
+    {
+      "phase": "http",
+      "step": "session-2",
+      "peak_mib": 356.1,
+      "settled_mib": 317.1
+    },
+    {
+      "phase": "http",
+      "step": "session-3",
+      "peak_mib": 354.7,
+      "settled_mib": 318.4
+    },
+    {
+      "phase": "http",
+      "step": "session-4",
+      "peak_mib": 355.9,
+      "settled_mib": 319.6
+    },
+    {
+      "phase": "http",
+      "step": "session-5",
+      "peak_mib": 354.0,
+      "settled_mib": 321.1
+    },
+    {
+      "phase": "http",
+      "step": "session-6",
+      "peak_mib": 356.0,
+      "settled_mib": 323.3
+    },
+    {
+      "phase": "http",
+      "step": "session-7",
+      "peak_mib": 357.7,
+      "settled_mib": 325.0
+    },
+    {
+      "phase": "http",
+      "step": "session-8",
+      "peak_mib": 361.7,
+      "settled_mib": 324.7
+    },
+    {
+      "phase": "http",
+      "step": "2-concurrent-1",
+      "peak_mib": 382.5,
+      "settled_mib": 324.8,
+      "ok": 2
+    },
+    {
+      "phase": "http",
+      "step": "2-concurrent-2",
+      "peak_mib": 379.2,
+      "settled_mib": 326.8,
+      "ok": 2
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-1",
+      "peak_mib": 245.7,
+      "settled_mib": 211.7,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-2",
+      "peak_mib": 271.5,
+      "settled_mib": 214.5,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-3",
+      "peak_mib": 257.1,
+      "settled_mib": 235.4,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-4",
+      "peak_mib": 291.0,
+      "settled_mib": 238.3,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-5",
+      "peak_mib": 266.1,
+      "settled_mib": 238.7,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-6",
+      "peak_mib": 294.0,
+      "settled_mib": 240.2,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-7",
+      "peak_mib": 276.1,
+      "settled_mib": 240.8,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "session-8",
+      "peak_mib": 296.5,
+      "settled_mib": 241.6,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "2-concurrent-1",
+      "peak_mib": 298.3,
+      "settled_mib": 243.2,
+      "metrics_identical": true
+    },
+    {
+      "phase": "dispatch",
+      "step": "2-concurrent-2",
+      "peak_mib": 299.3,
+      "settled_mib": 243.5,
+      "metrics_identical": true
+    }
+  ],
+  "evaluation_metrics": {
+    "accuracy": 0.982039,
+    "auc": 0.998903,
+    "tp": 3391,
+    "tn": 2514,
+    "fp": 12,
+    "fn": 96,
+    "correct": 5905,
+    "batch": {
+      "malware": 3403,
+      "goodware": 2610,
+      "invalid": 0,
+      "total": 6013
+    }
+  },
+  "oom_killed": false,
+  "metrics_identical": true,
+  "peak_mib": 382.5,
+  "threshold_mib": 400,
+  "verdict": "PASS"
+}
