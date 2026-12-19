@@ -80,6 +80,8 @@ jobs:
           GIT_SHA: ${{ github.sha }}
         run: scripts/docker_check.sh
 
+  # Secrets: RENDER_API_KEY, RENDER_SERVICE_ID, APP_ACCESS_TOKEN. DEPLOY_URL may be a
+  # repository variable (shown in logs and the summary) or a secret (masked as ***).
   deploy:
     needs: [lint, test, docker]
     if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -91,7 +93,7 @@ jobs:
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
-          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL || secrets.DEPLOY_URL }}
         run: python3 scripts/deploy_render.py --sha "${{ github.sha }}"
 
   smoke:
@@ -102,7 +104,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Post-deployment smoke test (outcome in the run summary)
         env:
-          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL || secrets.DEPLOY_URL }}
           APP_ACCESS_TOKEN: ${{ secrets.APP_ACCESS_TOKEN }}
         run: >-
           python3 scripts/smoke_deployed.py --expect-commit "${{ github.sha }}"
