@@ -1,0 +1,70 @@
+{
+  "model": "xgboost",
+  "display": "XGBoost",
+  "feature_set": "numeric_text",
+  "feature_set_description": "numeric + Identify one-hot + TF-IDF of ImportedDlls and ImportedSymbols",
+  "hyperparameters": {
+    "colsample_bytree": 0.4370188045632659,
+    "gamma": 0.0,
+    "learning_rate": 0.035618194276007695,
+    "max_depth": 9,
+    "min_child_weight": 2.3838810252913785,
+    "reg_lambda": 0.8102783182825894,
+    "subsample": 0.6467440873590191
+  },
+  "fixed_settings": {
+    "tree_method": "hist",
+    "random_state": 42,
+    "n_jobs": 1,
+    "early_stopping": "inner split 10% of the training data (stratified, identical feature rows kept together), patience 50 rounds on log loss, at most 2000 trees"
+  },
+  "threshold": 0.5,
+  "threshold_rule": "predict malware (1) when P(malware) >= threshold; frozen, not tuned",
+  "class_names": {
+    "0": "goodware",
+    "1": "malware"
+  },
+  "cv": {
+    "auc": {
+      "mean": 0.9972022781748813,
+      "sd": 0.0011863844567215763
+    },
+    "accuracy": {
+      "mean": 0.975637646816466,
+      "sd": 0.010010816316540204
+    }
+  },
+  "rule": "Selection rule, applied in order:\n\n    1. Highest mean CV AUC. Models within ``AUC_MARGIN`` of it are near-tied.\n    2. Among near-tied models: highest mean CV accuracy; those within ``ACC_MARGIN`` of it\n       stay tied.\n    3. Remaining ties: production considerations \u2014 models whose fresh-process peak RSS for\n       load + predicting 1,000 rows exceeds ``MEMORY_LIMIT_MB`` are dropped; then lowest peak\n       RSS, with models less than ``RSS_MARGIN_MB`` above the lowest counting as equal (this\n       also captures dependency weight, since the library import counts); then lowest latency\n       per 1,000 rows, with models within ``LATENCY_MARGIN`` (relative) of the fastest\n       counting as equal; then smallest serialized artifact.\n    ",
+  "margins": {
+    "auc": 0.001,
+    "accuracy": 0.001,
+    "rss_margin_mb": 10,
+    "latency_margin_relative": 0.1,
+    "memory_limit_mb": 350
+  },
+  "rule_revisions": [
+    "The production tie-break first grouped peak RSS into fixed 10 MB buckets (floor division). With LightGBM at 186.9 MB and XGBoost at 191.5 MB that put a 4.6 MB difference across a bucket edge and decided the selection on it, contrary to the documented intent that differences under 10 MB count as equal. It was changed to a margin relative to the lowest value, and a 10% relative margin was added for latency so that small timing noise cannot decide either; the artifact size remains the final criterion.",
+    "Production costs were re-measured for all seven models back to back after the searches (step 'measure'), because the per-search measurements were taken under different machine conditions (heavy memory pressure during the CatBoost search)."
+  ],
+  "decided_by": "production",
+  "near_tied": [
+    "lightgbm",
+    "xgboost",
+    "random_forest"
+  ],
+  "reasoning": [
+    "Highest mean CV AUC: lightgbm (0.99724). Ranking by mean CV AUC: lightgbm 0.99724, xgboost 0.99720, random_forest 0.99645, catboost 0.99587, mlp 0.99358, logistic_regression 0.99180, decision_tree 0.98795.",
+    "Within 0.001 AUC of the best (near-tied): ['lightgbm', 'xgboost', 'random_forest']. Tie-break 1: mean CV accuracy: lightgbm 0.97541, xgboost 0.97564, random_forest 0.96926.",
+    "Still tied within 0.001 accuracy: ['lightgbm', 'xgboost']. Tie-break 2: production considerations on a 512 MB host (peak RSS < 350 MB required; then lowest peak RSS, differences under 10 MB counting as equal; then lowest latency, differences under 10% counting as equal; then smallest artifact): lightgbm: 188.9 MB peak, 118.9 ms/1k rows, 1.78 MB; xgboost: 192.2 MB peak, 107.7 ms/1k rows, 1.14 MB. Selected: xgboost."
+  ],
+  "excluded_features": [
+    "Label",
+    "SHA1",
+    "FirstSeenDate"
+  ],
+  "seed": 42,
+  "selected_at": "2026-12-19T07:14:26-08:00",
+  "git_commit": "9c570689b9e3149d8ae72a6f8364a1f169e2eab1",
+  "git_dirty": false,
+  "frozen": "Preprocessing, hyperparameters and threshold are frozen here, before data/holdout.csv is read. eval.py refits this configuration on the whole development set and scores the hold-out once."
+}
