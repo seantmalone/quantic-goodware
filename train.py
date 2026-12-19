@@ -21,7 +21,7 @@ process (importing torch first and then fitting LightGBM/XGBoost aborts on macOS
 step, ``--jobs`` (default 10) CV fits run in parallel, each single-threaded, so threads never
 exceed the core count.
 
-Run time on the development machine (Apple M1 Max, 10 cores, 32 GB): about 75 minutes for a
+Run time on the development machine (Apple M1 Max, 10 cores, 32 GB): about N hours for a
 full run (see reports/cv_results.json -> wall_clock for the measured per-step times).
 
 Usage::
@@ -69,20 +69,102 @@ MEMORY_LIMIT_MB = 350  # comfortable ceiling for load + predict on the 512 MB ho
 SINGLE_FIT_TIMINGS = {
     "logistic_regression": {"alpha=1, l1_ratio=0": 2.1, "alpha=1, l1_ratio=1": 15.4},
     "decision_tree": {"defaults": 17.3},
-    "random_forest": {"300 trees, sqrt": 72.6, "300 trees, max_features=0.05": 147.9},
-    "mlp": {"(256,128)": 8.8, "(512,256)": 12.8},
-    "xgboost": {"500 trees, depth 6": 53.3},
-    "lightgbm": {"300 trees, 63 leaves": 22.7},
-    "catboost": {"500 iterations, depth 6 (sparse or dense input)": 205.0},
+    "random_forest": {
+        "300 trees, sqrt": 72.6,
+        "300 trees, max_features=0.05": 147.9,
+        "600 trees, max_features=0.1 (8 fits running concurrently)": 694.7,
+    },
+    "mlp": {"(256,128)": 8.8, "(512,256), lr 3e-4 (concurrent)": 25.5},
+    "xgboost": {
+        "500 trees, depth 6 (no early stopping)": 53.3,
+        "early stopping, lr 0.1, depth 6 (concurrent)": 210.9,
+        "early stopping, lr 0.03, depth 8 (concurrent)": 625.1,
+    },
+    "lightgbm": {
+        "300 trees, 63 leaves (no early stopping)": 22.7,
+        "early stopping, lr 0.1, 127 leaves (concurrent)": 35.3,
+        "early stopping, lr 0.03, 63 leaves (concurrent)": 60.4,
+    },
+    "catboost": {
+        "500 iterations, depth 6, no early stopping (sparse or dense input)": 205.0,
+        "early stopping, lr 0.08, depth 6 (concurrent)": 539.5,
+        "early stopping, lr 0.2, depth 8 (concurrent)": 596.3,
+    },
 }
 BUDGET_NOTE = (
-    "Budgets were set from one timed fit per model so the whole run fits in about two hours"
-    " with 10 single-threaded CV fits in parallel: 20 configurations for the fast models"
-    " (Logistic Regression, Decision Tree, LightGBM), 16 for XGBoost, 12 for Random Forest"
-    " (max_features capped at 0.02 of the columns: 0.05 doubled the fit time), 8 for CatBoost"
-    " (~200 s per fit on 2.6k sparse columns), and a fixed grid of 6 for the MLP. Tree counts"
-    " are capped at 800 (LightGBM), 600 (XGBoost, CatBoost) and 400 (Random Forest)."
+    "Final budgets (configurations per model): Logistic Regression 30, Decision Tree 40,"
+    " Random Forest 24, PyTorch MLP 40 (full grid), XGBoost 20, LightGBM 40, CatBoost 10."
+    " Timed single fits on one training fold (see single_fit_timings_s) set them: with early"
+    " stopping, XGBoost takes ~200-600 s and CatBoost ~550 s per fit single-threaded on 2.6k"
+    " sparse columns, Random Forest up to ~700 s (600 trees, max_features 0.1), against ~35-60 s"
+    " for LightGBM; the budgets keep the whole run to roughly five hours with 10 parallel"
+    " single-threaded fits. The boosters use early stopping on an inner 10% split of each"
+    " training fold (patience 50; at most 3,000 trees for LightGBM, 2,000 for XGBoost and"
+    " CatBoost) instead of searching the number of trees; the MLP stops on its own inner split"
+    " (patience 5, at most 60 epochs)."
 )
+# History, recorded for transparency. The first run (2026-12-18, commit a738f09) used budgets
+# sized for a two-hour limit: 20/20/12/6/16/20/8 configurations, tree counts searched with caps
+# of 400 (RF), 600 (XGBoost, CatBoost) and 800 (LightGBM), RF max_features capped at 0.02, and a
+# 6-point MLP grid. Several selected settings sat on the edge of those spaces (RF max_features
+# 0.02, the smallest MLP). The project owner then lifted the time limit, so the searches were
+# stopped after XGBoost (LightGBM and CatBoost had not finished) and every step was rerun with
+# the larger spaces and budgets above. No hold-out data had been read. Selected results of the
+# superseded first run, as finished:
+SUPERSEDED_FIRST_RUN = {
+    "logistic_regression": {
+        "configurations": 20,
+        "auc": [0.99173, 0.00362],
+        "accuracy": [0.96378, 0.01117],
+        "params": {"alpha": 0.1153, "l1_ratio": 0.0},
+    },
+    "decision_tree": {
+        "configurations": 20,
+        "auc": [0.9874, 0.00265],
+        "accuracy": [0.94888, 0.01617],
+        "params": {
+            "class_weight": None,
+            "criterion": "entropy",
+            "max_depth": 8,
+            "max_features": None,
+            "min_samples_leaf": 45,
+        },
+    },
+    "random_forest": {
+        "configurations": 12,
+        "auc": [0.99529, 0.00204],
+        "accuracy": [0.965, 0.01263],
+        "params": {
+            "class_weight": None,
+            "max_depth": None,
+            "max_features": 0.02,
+            "min_samples_leaf": 2,
+            "n_estimators": 314,
+        },
+    },
+    "mlp": {
+        "configurations": 6,
+        "auc": [0.99282, 0.00449],
+        "accuracy": [0.96742, 0.01067],
+        "params": {"dropout": 0.1, "hidden_sizes": [128]},
+    },
+    "xgboost": {
+        "configurations": 16,
+        "auc": [0.99726, 0.00126],
+        "accuracy": [0.97736, 0.0103],
+        "params": {
+            "colsample_bytree": 0.6993,
+            "learning_rate": 0.082,
+            "max_depth": 8,
+            "min_child_weight": 2.6501,
+            "n_estimators": 407,
+            "reg_lambda": 3.1235,
+            "subsample": 0.8159,
+        },
+    },
+    "lightgbm": "stopped before finishing",
+    "catboost": "not started",
+}
 
 
 def _write(path: Path, doc: dict[str, Any]) -> None:
@@ -111,7 +193,7 @@ def step_feature_sets(jobs: int) -> None:
     for fs in FEATURE_SETS:
         results[fs] = {}
         for model, params in EXPLORATION_MODELS.items():
-            pipe = build_pipeline(model, fs, params)
+            pipe = build_pipeline(model, fs, params, early_stopping=False)
             res = cross_validate_pipeline(pipe, X, y, groups, n_jobs=jobs)
             results[fs][model] = res
             print(
@@ -398,6 +480,11 @@ def step_select() -> None:
             "excluded_features": ["Label", "SHA1", "FirstSeenDate"],
             "budgets": {m: MODELS[m].n_iter for m in MODELS},
             "budget_note": BUDGET_NOTE,
+            "superseded_first_run": {
+                "note": "first run under a two-hour limit; stopped and rerun with larger"
+                " budgets before any hold-out data was read (pairs are mean, SD)",
+                "results": SUPERSEDED_FIRST_RUN,
+            },
             "single_fit_timings_s": SINGLE_FIT_TIMINGS,
             "nondeterminism": (
                 "All fits are single-threaded with fixed seeds (scikit-learn random_state,"

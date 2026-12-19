@@ -11,9 +11,9 @@
 - Deterministic for a fixed ``random_state`` on CPU with ``n_threads=1`` (seeded weight
   initialisation, inner split, batch order and dropout).
 
-The inner split is stratified but not group-aware: the estimator is not given ``SHA1``, so a
-file repeated within the training fold can fall on both sides of the inner split. This only
-affects when training stops, never the cross-validation scores.
+The inner split is stratified and keeps identical feature rows (repeated files) on one side
+(see ``goodware.ml.early_stopping``). It only decides when training stops; the outer
+validation fold is never seen.
 """
 
 from __future__ import annotations
@@ -25,8 +25,9 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.special import expit
 from sklearn.base import BaseEstimator, ClassifierMixin
-from sklearn.model_selection import train_test_split
 from sklearn.utils.validation import check_is_fitted
+
+from goodware.ml.early_stopping import inner_validation_split
 
 
 def _import_torch():
@@ -90,9 +91,8 @@ class TorchMLPClassifier(ClassifierMixin, BaseEstimator):
         torch.set_num_threads(self.n_threads)
         torch.manual_seed(self.random_state)
         rng = np.random.default_rng(self.random_state)
-        idx = np.arange(X.shape[0])
-        fit_idx, val_idx = train_test_split(
-            idx, test_size=self.validation_fraction, stratify=y, random_state=self.random_state
+        fit_idx, val_idx = inner_validation_split(
+            X, y, validation_fraction=self.validation_fraction, random_state=self.random_state
         )
 
         layers: list = []

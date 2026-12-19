@@ -5,7 +5,7 @@ PY := $(BIN)/python
 TORCH_INDEX := https://download.pytorch.org/whl/cpu
 COMPILE := $(BIN)/uv pip compile pyproject.toml --universal --python-version 3.12 --quiet
 
-.PHONY: setup lint format test ci lock data eda
+.PHONY: setup lint format test ci lock data eda train eval reproduce parity
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -42,3 +42,26 @@ data:
 
 eda:
 	$(PY) scripts/eda.py
+
+# Model development on data/dev.csv: feature-set exploration, seven searches, FirstSeenDate
+# comparison, selection -> reports/cv_results.json + reports/selection.json. Resumes from
+# reports/cv/*.json; TRAIN_ARGS=--fresh recomputes. About 75 minutes on an M1 Max (10 cores).
+train:
+	caffeinate -i $(PY) train.py $(TRAIN_ARGS) 2>/dev/null || $(PY) train.py $(TRAIN_ARGS)
+
+# Refit the frozen selection on data/dev.csv, score data/holdout.csv once, write
+# reports/holdout.json and models/production.{joblib,json}. Refuses to overwrite an existing
+# hold-out report unless EVAL_ARGS=--force.
+eval:
+	$(PY) eval.py $(EVAL_ARGS)
+
+# Whole study from a fresh clone. eval runs with --force because the committed
+# reports/holdout.json is being regenerated with the same frozen selection: `git diff reports/`
+# then shows whether the results reproduced.
+reproduce: data eda train
+	$(PY) eval.py --force
+
+# Load the committed artifact in python:3.12-slim (linux/amd64) with only requirements.txt and
+# reproduce the hold-out metrics.
+parity:
+	$(PY) scripts/check_artifact_parity.py

@@ -31,7 +31,7 @@ from goodware.data.schema import GROUP_KEY, INPUT_COLUMNS, LABEL, load_csv
 from goodware.data.source import DEV_CSV, ROOT
 from goodware.ml.features import SEED
 from goodware.ml.metrics import SCORERS, mean_sd
-from goodware.ml.models import MODELS, build_pipeline, describe_space
+from goodware.ml.models import MODELS, build_pipeline, describe_space, param_path
 from goodware.ml.provenance import jsonable
 
 N_SPLITS = 10
@@ -89,7 +89,8 @@ def run_search(
     spec = MODELS[model]
     memory = joblib.Memory(CACHE_DIR / "pipeline_cache", verbose=0)
     pipe = build_pipeline(model, feature_set, memory=memory)
-    grid = {f"model__{k}": v for k, v in spec.space.items()}
+    grid = {f"model__{param_path(model, k)}": v for k, v in spec.space.items()}
+    prefix = "model__" + param_path(model, "")
     common = dict(
         scoring=SCORERS,
         refit="auc",
@@ -112,7 +113,7 @@ def run_search(
     for i in range(n_configs):
         configs.append(
             {
-                "params": {k.removeprefix("model__"): v for k, v in r["params"][i].items()},
+                "params": {k.removeprefix(prefix): v for k, v in r["params"][i].items()},
                 "auc": {"mean": r["mean_test_auc"][i], "sd": r["std_test_auc"][i]},
                 "accuracy": {"mean": r["mean_test_accuracy"][i], "sd": r["std_test_accuracy"][i]},
                 "mean_fit_time_s": r["mean_fit_time"][i],
@@ -124,6 +125,12 @@ def run_search(
     fold_acc = [r[f"split{k}_test_accuracy"][b] for k in range(N_SPLITS)]
     best = search.best_estimator_
     best.set_params(memory=None)
+    refit_info: dict[str, Any] = {}
+    if hasattr(best.named_steps["model"], "best_iteration_"):
+        refit_info["best_iteration_full_dev_refit"] = best.named_steps["model"].best_iteration_
+    if hasattr(best.named_steps["model"], "n_epochs_"):
+        refit_info["epochs_full_dev_refit"] = best.named_steps["model"].n_epochs_
+        refit_info["best_epoch_full_dev_refit"] = best.named_steps["model"].best_epoch_
 
     selected = {
         "params": configs[b]["params"],
@@ -153,6 +160,7 @@ def run_search(
             "configurations": configs,
             "selected": selected,
             "fit_time_full_dev_s": round(float(search.refit_time_), 2),
+            "refit": refit_info,
         }
     ), best
 
