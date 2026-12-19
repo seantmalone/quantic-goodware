@@ -1,0 +1,353 @@
+{
+  "model_version": "goodware-xgboost-2026.12.19-c8f5146d",
+  "model_name": "xgboost",
+  "threshold": 0.5,
+  "class_names": {
+    "0": "goodware",
+    "1": "malware"
+  },
+  "input_columns": [
+    "BaseOfCode",
+    "BaseOfData",
+    "Characteristics",
+    "DllCharacteristics",
+    "Entropy",
+    "FileAlignment",
+    "FirstSeenDate",
+    "Identify",
+    "ImageBase",
+    "ImportedDlls",
+    "ImportedSymbols",
+    "Machine",
+    "Magic",
+    "NumberOfRvaAndSizes",
+    "NumberOfSections",
+    "NumberOfSymbols",
+    "PE_TYPE",
+    "PointerToSymbolTable",
+    "SHA1",
+    "Size",
+    "SizeOfCode",
+    "SizeOfHeaders",
+    "SizeOfImage",
+    "SizeOfInitializedData",
+    "SizeOfOptionalHeader",
+    "SizeOfUninitializedData",
+    "TimeDateStamp"
+  ],
+  "feature_columns": [
+    "BaseOfCode",
+    "BaseOfData",
+    "Characteristics",
+    "DllCharacteristics",
+    "Entropy",
+    "FileAlignment",
+    "ImageBase",
+    "Machine",
+    "NumberOfRvaAndSizes",
+    "NumberOfSections",
+    "NumberOfSymbols",
+    "PointerToSymbolTable",
+    "Size",
+    "SizeOfCode",
+    "SizeOfHeaders",
+    "SizeOfImage",
+    "SizeOfInitializedData",
+    "SizeOfUninitializedData",
+    "TimeDateStamp",
+    "Identify",
+    "ImportedDlls",
+    "ImportedSymbols"
+  ],
+  "positive_class": 1,
+  "artifact": {
+    "file": "production.joblib",
+    "sha256": "c8f5146dddbb28c5a7fa776bda3300cc7f018550c9195ae1c130a8cf210247be",
+    "bytes": 1137723,
+    "format": "joblib (compress=3) of a fitted sklearn Pipeline"
+  },
+  "feature_schema": [
+    {
+      "name": "BaseOfCode",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "BaseOfData",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "Characteristics",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": "COFF characteristics bit flags"
+    },
+    {
+      "name": "DllCharacteristics",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": "optional-header DLL characteristics bit flags"
+    },
+    {
+      "name": "Entropy",
+      "type": "number",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": "byte entropy of the file, 0-8"
+    },
+    {
+      "name": "FileAlignment",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "FirstSeenDate",
+      "type": "string",
+      "role": "excluded",
+      "may_be_empty": true,
+      "used_by_model": false,
+      "description": "YYYY-MM-DD the sample was first seen; records collection, not the file (leakage)"
+    },
+    {
+      "name": "Identify",
+      "type": "string",
+      "role": "feature",
+      "may_be_empty": true,
+      "used_by_model": true,
+      "description": "packer/compiler signature; often empty"
+    },
+    {
+      "name": "ImageBase",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "ImportedDlls",
+      "type": "string",
+      "role": "feature",
+      "may_be_empty": true,
+      "used_by_model": true,
+      "description": "space-separated imported DLL names"
+    },
+    {
+      "name": "ImportedSymbols",
+      "type": "string",
+      "role": "feature",
+      "may_be_empty": true,
+      "used_by_model": true,
+      "description": "space-separated imported function names; can be ~100 KB"
+    },
+    {
+      "name": "Machine",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": "target CPU type"
+    },
+    {
+      "name": "Magic",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": false,
+      "description": "optional-header magic"
+    },
+    {
+      "name": "NumberOfRvaAndSizes",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "NumberOfSections",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "NumberOfSymbols",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "PE_TYPE",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": false,
+      "description": ""
+    },
+    {
+      "name": "PointerToSymbolTable",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "SHA1",
+      "type": "string",
+      "role": "identifier",
+      "may_be_empty": true,
+      "used_by_model": false,
+      "description": "SHA-1 of the file; row identifier and CV group key"
+    },
+    {
+      "name": "Size",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": "file size in bytes"
+    },
+    {
+      "name": "SizeOfCode",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "SizeOfHeaders",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "SizeOfImage",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "SizeOfInitializedData",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "SizeOfOptionalHeader",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": false,
+      "description": ""
+    },
+    {
+      "name": "SizeOfUninitializedData",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": ""
+    },
+    {
+      "name": "TimeDateStamp",
+      "type": "integer",
+      "role": "feature",
+      "may_be_empty": false,
+      "used_by_model": true,
+      "description": "COFF header timestamp, seconds since 1970 (set by the linker)"
+    }
+  ],
+  "display_name": "XGBoost",
+  "feature_set": "numeric_text",
+  "feature_set_description": "numeric + Identify one-hot + TF-IDF of ImportedDlls and ImportedSymbols",
+  "dropped_by_variance_filter": [
+    "Magic",
+    "PE_TYPE",
+    "SizeOfOptionalHeader"
+  ],
+  "excluded_columns": {
+    "SHA1": "identifier (row id and CV group key), not a feature",
+    "FirstSeenDate": "collection date (leakage), not a feature",
+    "Label": "target; never accepted as an input feature"
+  },
+  "hyperparameters": {
+    "colsample_bytree": 0.4370188045632659,
+    "gamma": 0.0,
+    "learning_rate": 0.035618194276007695,
+    "max_depth": 9,
+    "min_child_weight": 2.3838810252913785,
+    "reg_lambda": 0.8102783182825894,
+    "subsample": 0.6467440873590191
+  },
+  "fixed_settings": {
+    "tree_method": "hist",
+    "random_state": 42,
+    "n_jobs": 1,
+    "early_stopping": "inner split 10% of the training data (stratified, identical feature rows kept together), patience 50 rounds on log loss, at most 2000 trees"
+  },
+  "threshold_rule": "predict malware (1) when P(malware) >= threshold; frozen, not tuned",
+  "score_meaning": "P(malware) from the model; an uncalibrated score, not a calibrated confidence",
+  "seed": 42,
+  "trained_on": {
+    "file": "data/dev.csv",
+    "rows": 40144,
+    "sha256": "c3e05d1722dfa58f01c727afb550dcc7fc07e756d8561c470e730e36abe211fe",
+    "fit_seconds": 272.7
+  },
+  "dataset": {
+    "source": "github.com/fabriciojoc/brazilian-malware-dataset",
+    "zip_sha256": "657136309532868b78b646b14716013d5c36681f5d4bd008536523c1912ea7b7",
+    "csv_sha256": "d13e54cf1970ffedbf1043196c135da3187c90a82e397f681d843ed320249242",
+    "holdout_sha256": "46d43269f8e9d1a116304b3a380d6422bd91d6e7a39d55484477cf787f5b7521"
+  },
+  "training_code_commit": "02758cdca4b266b95e199e11a14fad180d2012f0",
+  "training_code_dirty": false,
+  "selection_commit": "02758cdca4b266b95e199e11a14fad180d2012f0",
+  "library_versions": {
+    "python": "3.12.13",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "joblib": "1.6.0",
+    "lightgbm": "4.7.0",
+    "xgboost": "3.4.1",
+    "catboost": "1.2.10",
+    "torch": "2.16.0"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "cpu_count": 10
+  },
+  "created": "2026-12-19T10:28:33-08:00",
+  "reproduce": "make reproduce (fetch -> split -> eda -> train -> eval)"
+}
