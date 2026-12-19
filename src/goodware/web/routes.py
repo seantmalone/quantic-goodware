@@ -272,6 +272,7 @@ def health():
             "threshold": float(info.threshold),
             "git_commit": ctx.settings.git_sha,
             "llm_configured": bool(ctx.llm_configured),
+            "llm_model": ctx.llm_model,
             "started_at": ctx.started_at,
         }
     )

@@ -162,6 +162,7 @@ def test_production_mode_cookies_are_secure(tmp_path):
     # No API key configured: chat reports it clearly instead of failing obscurely.
     assert b"not configured" in page.data
     assert client.get("/health").json["llm_configured"] is False
+    assert client.get("/health").json["llm_model"] is None
 
 
 def test_unconfigured_chat_model_reports_a_clear_error(tmp_path):

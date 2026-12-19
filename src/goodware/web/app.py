@@ -91,6 +91,7 @@ class WebContext:
     agent: Agent
     limiter: RateLimiter
     llm_configured: bool
+    llm_model: str | None
     production: bool
     started_at: str
 
@@ -224,6 +225,7 @@ def create_app(
         agent=agent,
         limiter=RateLimiter(),
         llm_configured=llm_configured,
+        llm_model=(llm_settings_from_env(env).model if settings.llm_key_configured else None),
         production=production,
         started_at=datetime.now(UTC).isoformat(timespec="seconds"),
     )
