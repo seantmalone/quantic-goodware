@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Goodware · chat{% endblock %}
+{% block main_class %}layout{% endblock %}
+{% block topbar_actions %}
+  <button type="button" class="btn btn-ghost" id="new-session"
+          title="Forget this conversation, its files and results, and start again">New session</button>
+{% endblock %}
+{% block content %}
+<section class="conversation" aria-label="Conversation">
+  {% if not llm_configured %}
+  <p class="banner banner-warn" role="status">
+    The AI model is not configured on this server, so chat messages will report an error.
+    Direct predictions and result pages still work.
+  </p>
+  {% endif %}
+  <div id="thread" class="thread" aria-live="polite" aria-busy="false">
+    <div class="empty-state" id="empty-state">
+      <h1>Ask the agent to classify a record, classify a CSV, or evaluate a labeled CSV.</h1>
+      <p>
+        The assistant chooses among four tools (<code>predict_record</code>,
+        <code>predict_batch</code>, <code>evaluate_labeled</code>, <code>get_result</code>).
+        Every class, score, count and metric is computed by the trained model in code;
+        the activity record under each answer lists every tool call with its arguments.
+      </p>
+      <p>Start with a button under <strong>Try it</strong>, attach your own CSV, or paste a record.</p>
+    </div>
+  </div>
+
+  <form id="composer" class="composer" novalidate>
+    <div id="chips" class="chips" aria-label="Attached files"></div>
+    <label for="message" class="visually-hidden">Message</label>
+    <textarea id="message" name="message" rows="2" maxlength="{{ max_message_chars }}"
+              placeholder="Ask about a record or a file… (Enter to send, Shift+Enter for a new line)"
+              autocomplete="off"></textarea>
+    <div class="composer-bar">
+      <div class="composer-tools">
+        <input type="file" id="file-input" accept=".csv,text/csv" class="visually-hidden" tabindex="-1" aria-label="CSV file to attach">
+        <button type="button" class="btn btn-secondary btn-sm" id="attach-btn">Attach CSV</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="paste-record">Paste a record</button>
+      </div>
+      <div class="composer-send">
+        <span class="char-count" id="char-count" aria-live="off"></span>
+        <button type="submit" class="btn btn-primary" id="send">Send</button>
+      </div>
+    </div>
+    <p id="composer-error" class="form-error" role="alert"></p>
+  </form>
+</section>
+
+<aside class="sidebar" aria-label="Samples and session">
+  <details class="panel" id="tryit" open>
+    <summary><h2>Try it</h2></summary>
+    <p class="panel-note">Each button fills in a message and attaches the right sample file. Check it, then press Send.</p>
+    {% if presets %}
+    <ul class="presets">
+      {% for p in presets %}
+      <li class="preset{% if p.asks_min_accuracy %} preset-conditional{% endif %}">
+        <button type="button" class="preset-btn" data-prompt="{{ p.prompt }}" data-sample="{{ p.sample }}"
+                data-placeholder="{{ p.placeholder }}"{% if p.asks_min_accuracy %} data-min-accuracy="min-accuracy"{% endif %}>
+          <span class="preset-label">{{ p.label }}</span>
+          <span class="preset-hint">{{ p.hint }}</span>
+        </button>
+        {% if p.asks_min_accuracy %}
+        <label class="min-acc">
+          <span>Minimum accuracy</span>
+          <input type="number" id="min-accuracy" min="0" max="100" step="0.1" value="98" inputmode="decimal">
+          <span aria-hidden="true">%</span>
+        </label>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="panel-note">No bundled samples were found on this server.</p>
+    {% endif %}
+  </details>
+
+  <section class="panel" aria-labelledby="files-h">
+    <h2 id="files-h">Files in this session</h2>
+    <ul class="file-list" id="file-list" data-empty="No files yet."></ul>
+  </section>
+
+  {% if samples or examples %}
+  <section class="panel" aria-labelledby="samples-h">
+    <h2 id="samples-h">Download samples</h2>
+    <ul class="link-list">
+      {% for name in examples %}<li><a href="/samples/{{ name }}.json" download>{{ name }}.json</a></li>{% endfor %}
+      {% for name in samples %}<li><a href="/samples/{{ name }}" download>{{ name }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="panel panel-quiet" aria-labelledby="about-h">
+    <h2 id="about-h">About the numbers</h2>
+    <p>The model score is the model's output for the malware class, compared with the threshold
+      ({{ threshold }}) to give the class. It is not a calibrated confidence. There is no explanation
+      tool, so the agent cannot say which features caused a prediction.</p>
+  </section>
+</aside>
+
+<dialog id="record-dialog" class="dialog" aria-labelledby="record-dialog-h">
+  <form method="dialog" id="record-form" class="dialog-body" novalidate>
+    <h2 id="record-dialog-h">Paste a record</h2>
+    <p class="panel-note">One JSON object with the 27 input fields (no <code>Label</code>). It is checked
+      and stored in this session; the message then refers to it by reference, so the record itself never
+      goes to the AI model.</p>
+    {% if examples %}
+    <p class="dialog-fill">Fill with:
+      {% for name in examples %}<button type="button" class="link-btn" data-example="{{ name }}">{{ name }}</button>{% if not loop.last %} · {% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    <label for="record-json" class="visually-hidden">Record JSON</label>
+    <textarea id="record-json" rows="12" spellcheck="false" placeholder='{"BaseOfCode": 4096, "BaseOfData": 8192, …}'></textarea>
+    <p id="record-error" class="form-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="record-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary" id="record-submit" value="store">Store record</button>
+    </div>
+  </form>
+</dialog>
+
+<script id="transcript-data" type="application/json">{{ transcript|tojson }}</script>
+<script id="uploads-data" type="application/json">{{ uploads|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='chat.js') }}" defer></script>
+{% endblock %}

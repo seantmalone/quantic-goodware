@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Goodware · {{ status }}{% endblock %}
+{% block content %}
+<section class="card card-wide error-card">
+  <p class="eyebrow">Error {{ status }}</p>
+  <h1>{% if status == 404 %}Not found{% else %}Something went wrong{% endif %}</h1>
+  <p>{{ message }}</p>
+  <p><a href="/">← Back to the chat</a></p>
+</section>
+{% endblock %}
