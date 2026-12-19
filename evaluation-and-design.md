@@ -53,7 +53,7 @@ The first step after download (`scripts/split.py`) takes a stratified 20% hold-o
 | Development (80%) | `data/dev.csv` | 40,144 | 34,729 | 16,892 | 23,252 | 0.5792 |
 | Hold-out (20%) | `data/holdout.csv` | 10,037 | 8,682 | 4,224 | 5,813 | 0.5792 |
 
-Nothing but `eval.py` reads `data/holdout.csv` after the split. The data analysis (`scripts/eda.py`) and `train.py` read the development set only.
+After the split, `eval.py` is the only step that reads `data/holdout.csv` to measure the model. Two scripts read it afterwards, and only after the final evaluation: `scripts/check_artifact_parity.py` re-scores it to confirm the deployed artifact reproduces `reports/holdout.json` (section 8), and `scripts/make_samples.py` draws the bundled demo files from hold-out rows, so the files used in the demo are rows the model never saw in training (it refuses to run while `reports/holdout.json` is absent). The data analysis (`scripts/eda.py`) and `train.py` read the development set only.
 
 ### 2.2 Data analysis (development set only)
 
@@ -202,7 +202,8 @@ Written in `train.py → select()` and stored in `reports/selection.json`:
 | 1. AUC | LightGBM 0.99724 is highest; XGBoost (0.99720) and Random Forest (0.99658) are within 0.001: three-way near tie. |
 | 2. Accuracy | XGBoost 0.97564, LightGBM 0.97541, Random Forest 0.97038: Random Forest drops out; LightGBM and XGBoost stay tied (0.00022 apart). |
 | 3a. Memory | LightGBM 188.9 MB, XGBoost 192.2 MB: 3.3 MB apart, counted as equal. |
-| 3b. Latency | XGBoost 107.7 ms, LightGBM 118.9 ms per 1,000 rows: LightGBM is 10.4% slower, just outside the 10% margin. **XGBoost selected.** |
+| 3b. Latency | XGBoost 107.7 ms, LightGBM 118.9 ms per 1,000 rows: LightGBM is 10.4% slower, more than the 10% margin. **XGBoost selected.** |
+| 3c. Artifact size | Not reached. Had latency counted as equal, XGBoost (1.14 MB) would still win over LightGBM (1.78 MB), so the outcome does not depend on the latency margin. |
 
 ### 6.3 What this selection does and does not show
 
@@ -210,12 +211,15 @@ XGBoost and LightGBM are statistically indistinguishable on this data. Their mea
 
 ### 6.4 The tie-break rule was revised once, after CV and before the hold-out
 
-`reports/selection.json → rule_revisions` records two changes, made after the CV results were known and before `data/holdout.csv` was opened:
+The full account, from the files and `git log`:
 
-1. The memory step first grouped peak RSS into fixed 10 MB buckets by floor division. With the measurements taken at the end of each search (LightGBM 186.9 MB, XGBoost 191.5 MB), a 4.6 MB difference fell across a bucket edge, so the bucket rule would have chosen **LightGBM** on memory, contrary to the stated intent that differences under 10 MB count as equal. The rule was changed to a margin relative to the lowest value, and a 10% relative latency margin was added so timing noise cannot decide either. Under the revised rule XGBoost wins on latency.
-2. Production costs were re-measured for all seven models back to back (`train.py --step measure`), because the per-search measurements had been taken under different machine conditions (heavy memory pressure during the CatBoost search).
+1. **Written intent, before any training.** The design spec (`docs/superpowers/specs/2026-12-18-goodware-design.md`, committed in `4f0e978` and confirmed unchanged in `4d2691a`, 2026-12-18 20:10, before the first training code in `a738f09`) says near-ties are "resolved by accuracy, then by inference speed, memory and artifact size on a 512 MB host".
+2. **First implementation.** The code (`train.py → select()`, introduced in `a738f09` and still in `13325fc`) used a different order: memory first, grouped into fixed 10 MB buckets by floor division, then latency, then artifact size. With the per-search measurements (LightGBM 186.9 MB, XGBoost 191.5 MB) the 4.6 MB difference fell across a bucket edge (18 against 19), so this rule would have selected **LightGBM** on memory, although the code's own comment said differences under 10 MB count as equal. The back-to-back re-measurement (188.9 against 192.2 MB) falls across the same edge.
+3. **Revision** (`9c57068`, 2026-12-19 07:14; `reports/selection.json → rule_revisions`). Buckets were replaced by margins: peak RSS within 10 MB of the lowest counts as equal, latency within 10% of the fastest counts as equal, then the smallest artifact. Production costs were re-measured for all seven models back to back (`train.py --step measure`), because the per-search measurements had been taken under different machine conditions (heavy memory pressure during the CatBoost search).
 
-So the revision changed the selected model from LightGBM to XGBoost. I state that plainly because a rule changed after seeing results is a researcher degree of freedom. What limits the damage: the change fixed a mismatch between the code and the written intent, both candidates were tied on the primary and secondary metrics, and the hold-out had not been read.
+Under the spec's order (speed before memory) XGBoost is selected, because it is faster. Under the revised rule XGBoost is selected whatever the latency margin: memory is a tie (3.3 MB apart); if latency is not a tie XGBoost wins on speed, and if it were, the artifact size (1.14 MB against 1.78 MB) decides for XGBoost. Only the code's first bucket rule picks LightGBM.
+
+The revision was made after the CV results and the latency and memory measurements were known, and before any hold-out data was read (section 6.5). A rule changed after seeing results is a researcher degree of freedom, so I state it plainly. Its effect is limited: the revised rule agrees with the order written in the spec before training, and the two candidates are a statistical tie on AUC and accuracy (section 6.3), so the choice between them does not affect the performance claim.
 
 ### 6.5 Commit order (evidence that the selection was frozen first)
 
@@ -315,7 +319,7 @@ For one user message (`Agent.run_turn`):
 
 1. Load the session's history (trimmed to 60 messages at turn boundaries if longer) and append the user turn: a code-generated context block (ids and one-line summaries of attached and earlier files, names of built-in examples) followed by the user's text.
 2. Call the model with the system prompt (`prompt.py`, constant so it can be cached) and the four tool definitions.
-3. If the model asks for tools, validate and run each call in order, send all results back in one message, and call the model again.
+3. If the model asks for tools, validate and run each call in order, send all results back in one message, and call the model again. Each model response is one step; every activity entry records its `model_step`, shown as a "step N" label in the UI.
 4. Stop when the model answers without a tool call, or on a limit or error.
 5. Save the history, append the activity record, and return the reply, the activity list, the result ids, and any notices.
 
@@ -343,8 +347,10 @@ The brief's third task: evaluate a labeled file, and classify an unlabeled recor
 
 - **The comparison is computed in code.** `evaluate_labeled` takes the user's `min_accuracy` and returns `meets_min_accuracy`, computed as `correct / evaluated >= minimum` with exact fractions (`tools/metrics.py → meets_minimum`), so 0.98 against 98% has no float rounding edge. The model does not compare numbers itself.
 - **The decision and the second call are the model's**, as the brief requires, and both appear in the activity record. The system prompt states the procedure: call `evaluate_labeled` with the minimum, report the results, call `predict_record` only if `meets_min_accuracy` is true, and never in the same step as the evaluation.
+- **The separate step is enforced in code, not only asked for.** If one model response asks for `evaluate_labeled` together with `predict_record` or `predict_batch`, the loop runs the evaluation and does not run the prediction: that call gets the coded error `same_step_as_evaluation`, telling the model to read the evaluation result first and, if the user's condition is met (or there was none), to request the prediction in its next step. The activity record shows the held-back call with status `refused` and its step number, and the later prediction with a higher step number.
+- **How a held-back call affects the turn status** (`agent.py` docstring). Nothing failed, so a refused call is not a tool failure: it does not set the status to `tool_error`, does not count towards the per-message tool-call limit, and needs no notice when the model then proceeds correctly. If no prediction follows later in the same turn, the app adds a notice that the held-back prediction was not run, while the status stays `ok`, because withholding may be exactly right when the minimum was not met. I chose this as the least surprising outcome: a red "tool failed" status would flag a turn in which the user got the correct answer.
 - **No prediction after a failed evaluation.** If `evaluate_labeled` fails or returns no accuracy, the prompt forbids the prediction, and the failure notice (9.6) is shown regardless.
-- **Ambiguity gets a question.** No file, several candidate files, no minimum, or no record to classify: the model asks one short question and calls no tool.
+- **Ambiguity gets a question.** No file, several candidate files, no minimum, or no record to classify: the model asks one short question and calls no tool. The live evaluation's `clarification` scenario checks this with the real model; it also accepts an `evaluate_labeled` call without a minimum first, because evaluating was requested and is harmless, but never a prediction or an invented minimum.
 
 With the bundled `samples/labeled_eval.csv` the model scores 491 of 500 correct, so a 98% minimum permits the prediction and 99% withholds it. Both outcomes are tested with a scripted model in CI (`tests/test_agent_loop.py`) and with the real model in [agent-evaluation.md](agent-evaluation.md).
 
@@ -463,8 +469,9 @@ Evidence of the gate blocking a deploy (a deliberately failing commit with `depl
 - The hold-out shares the collection period with training, so it measures in-distribution performance only. A time-based split was not possible without using the leaky `FirstSeenDate` as a split key in a way that confounds class and time.
 - The threshold is the untuned 0.5. The hold-out has four times as many false negatives as false positives; a deployment would choose the threshold for its own cost of a missed malware sample, on separate data.
 - Scores are uncalibrated. No calibration was done, and the app says so.
-- XGBoost and LightGBM are tied; the selection between them rests on an 11 ms latency difference and a rule revised after CV (section 6.4). CatBoost had the smallest search budget.
+- XGBoost and LightGBM are tied; the selection between them rests on production cost (an 11 ms latency difference, and a smaller artifact) under a rule revised after CV (section 6.4). CatBoost had the smallest search budget.
 - The feature set was chosen with two fast models; the boosters might do slightly better on the SVD variant (section 4).
+- Hyperparameter search and the reported CV results use the same ten folds (no nested CV), so each model's best CV score is slightly optimistic; the hold-out estimate (section 7) is unaffected, because the hold-out took no part in the search.
 
 **Agent and app**
 

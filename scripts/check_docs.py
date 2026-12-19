@@ -8,7 +8,8 @@ Checks:
 
 1. Headline values built from ``reports/*.json``, ``models/production.json`` and code defaults
    (hold-out metrics and confusion matrix, the seven CV rows, top-3/bottom-2 narration, model
-   version, split row counts, upload and rate limits, memory-soak peak) appear in the named files.
+   version, split row counts, upload and rate limits, memory-soak peak, the number of live
+   agent-evaluation scenarios in ``scripts/agent_eval.py``) appear in the named files.
 2. Every number written as ``0.dddd`` (4-6 decimals) equals, at that precision, some value in
    the JSON reports or a difference between two reported means.
 3. Relative links resolve to existing files and, for ``#anchors`` into markdown, to a heading;
@@ -107,6 +108,31 @@ def expectations() -> list[tuple[str, str]]:
     peak = f"{soak['peak_mib']:.1f} MiB"
     lit += [(E_D, f"overall peak was {peak}"), (README, f"measured peak {peak}")]
     pats = [(doc, re.escape(text)) for doc, text in lit]
+    # The number of live agent-evaluation scenarios, written as a word.
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import agent_eval
+
+    words = [
+        "zero",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+    ]
+    n = words[len(agent_eval.SCENARIOS)]
+    pats += [
+        ("agent-evaluation.md", rf"\b{n} scripted scenarios"),
+        (README, rf"\b{n.capitalize()} scenarios run against"),
+        (DEMO, rf"\bI ran {n} scenarios"),
+    ]
     # The seven CV rows: name, AUC mean ± SD and accuracy mean ± SD on one table line.
     table = cv["table"]
     for r in table:

@@ -65,7 +65,7 @@ To enter your own record, use **Paste a record** (a JSON object with the 27 inpu
 ### 3. Labeled evaluation with conditional prediction
 
 1. In **Evaluate, then classify if accuracy is high enough**, leave the minimum at 98 and click the button (attaches `labeled_eval.csv`, 500 labeled rows). Send.
-   Expected: `evaluate_labeled` with `min_accuracy: 98` (or `0.98`; both mean 98%), which returns sample counts, the confusion matrix, accuracy, AUC and `meets_min_accuracy: true`; then, as a separate step, `predict_record` for `example:malware_example`.
+   Expected: `evaluate_labeled` with `min_accuracy: 98` (or `0.98`; both mean 98%), which returns sample counts, the confusion matrix, accuracy, AUC and `meets_min_accuracy: true`; then, as a separate step (the activity record labels it step 2), `predict_record` for `example:malware_example`.
 2. Send: "Evaluate the same labeled file again with a minimum accuracy of 99%. If it is met, classify example:malware_example; otherwise do not classify it and tell me why."
    Expected: `evaluate_labeled` with `min_accuracy: 99` returns `meets_min_accuracy: false`; no `predict_record` call; the reply says no prediction was made and quotes the accuracy and the minimum.
 3. Follow-up: "How many false negatives were there, and which rows?"

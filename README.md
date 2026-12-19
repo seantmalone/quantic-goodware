@@ -5,7 +5,7 @@ This repository holds a machine-learning model that classifies Windows PE files 
 | Document | Contents |
 |---|---|
 | [evaluation-and-design.md](evaluation-and-design.md) | Data preparation, CV results for all seven models, selection, hold-out metrics, agent and app design, tool schemas, AI model choice, limitations |
-| [agent-evaluation.md](agent-evaluation.md) | Nine scenarios run against the deployed agent with the real AI model |
+| [agent-evaluation.md](agent-evaluation.md) | Ten scenarios run against the deployed agent with the real AI model |
 | [deployed.md](deployed.md) | Live URL, start-up delay, limits, what to try |
 | [ai-tooling.md](ai-tooling.md) | How AI coding tools were used |
 | [docs/demo-script.md](docs/demo-script.md) | Script and checklist for the narrated video |
@@ -48,7 +48,7 @@ Where each requirement of the brief is met. "E&D" is [evaluation-and-design.md](
 | Single record: validated against schema, `Label` excluded, pre-filled example | E&D §9.4; `samples/malware_example.json`, `samples/goodware_example.json` | "Try it" buttons, "Paste a record" |
 | Batch: server-side file reference, row ids, per-row view and download, invalid rows reported | E&D §9.4, §10.3 | `/results/<id>` and `.csv`; `samples/batch_with_invalid_rows.csv` |
 | Labeled evaluation: AUC, accuracy, confusion matrix; missing labels; single class | E&D §9.4 | `samples/unlabeled_for_eval.csv`, `samples/labeled_single_class.csv` |
-| Conditional evaluate-then-predict, decided from the tool's accuracy | E&D §9.5 | [deployed.md](deployed.md#3-labeled-evaluation-with-conditional-prediction); agent evaluation scenarios 3 and 4 |
+| Conditional evaluate-then-predict, decided from the tool's accuracy | E&D §9.5 | [deployed.md](deployed.md#3-labeled-evaluation-with-conditional-prediction); agent evaluation scenarios 3, 4 and 10 |
 | Follow-up questions on stored results | E&D §9.4 (`get_result`) | agent evaluation scenario 5 |
 | Counts and metrics in code; no CSV sent to the AI model | E&D §9.1, §9.4; `src/goodware/agent/prompt.py` | activity record in the UI |
 | FP/FN explained correctly; scores not called calibrated; no invented explanations | E&D §9.4; system prompt in `src/goodware/agent/prompt.py` | |
@@ -129,7 +129,8 @@ or `make reproduce` for the first four steps in one go. Notes:
 
 - `train.py` caches each step under `reports/cv/` (git-ignored) and resumes; a fresh clone runs everything. Measured total for the committed run: 42,119.6 s. Per-step times are in `reports/cv_results.json → wall_clock`.
 - Seeds: 42 for the split, folds, searches and models (43 for the Random Forest extension's sampler). Fits are single-threaded, and repeated fits reproduced their scores exactly on the same machine and library versions. Latency and memory figures depend on the machine.
-- `eval.py` only re-scores the frozen selection in `reports/selection.json`; it never chooses a model.
+- `eval.py` only re-scores the frozen selection in `reports/selection.json`; it never chooses a model. `make eval` on its own therefore scores the committed selection without re-measuring anything.
+- `make reproduce` (and `make train`) re-measures latency and memory on the machine it runs on before selecting. XGBoost and LightGBM are tied on CV AUC and accuracy and are separated only by these production costs (E&D §6.2, §6.4), so on another machine the tie-break could come out differently and `reports/selection.json` could change.
 - Library versions used for training are recorded in `models/production.json → library_versions`.
 
 ### Dataset
