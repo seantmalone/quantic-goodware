@@ -40,6 +40,39 @@ def test_unknown_number_is_flagged():
     ]
 
 
+TOKEN = "?access=" + "a" * 20
+OTHER = "?access=" + "b" * 20
+
+
+def _docs(**overrides: str) -> dict[str, str]:
+    texts = {"README.md": f"[live]({TOKEN})", "deployed.md": f"[live]({TOKEN})", "x.md": ""}
+    texts.update({k.replace("_", "."): v for k, v in overrides.items()})
+    return texts
+
+
+def test_token_link_allowed_in_readme_and_deployed_when_identical():
+    assert check_docs.token_link_errors(_docs()) == []
+
+
+def test_token_link_elsewhere_is_flagged():
+    errors = check_docs.token_link_errors(_docs(x_md=f"see {TOKEN}"))
+    assert errors == ["x.md: contains a tokenized live link; keep it in README.md and deployed.md"]
+
+
+def test_token_links_must_be_identical():
+    errors = check_docs.token_link_errors(_docs(deployed_md=f"[live]({OTHER})"))
+    assert len(errors) == 1 and "differ" in errors[0]
+
+
+def test_token_link_missing_from_readme_is_flagged():
+    errors = check_docs.token_link_errors(_docs(README_md="no link"))
+    assert errors == ["README.md: the tokenized live link is missing"]
+
+
+def test_placeholder_token_is_not_a_link():
+    assert check_docs.token_link_errors(_docs(x_md="/?access=<token> or ?access=$TOKEN")) == []
+
+
 def test_heading_slugs_follow_github():
     assert check_docs.slug("6.5 Commit order (evidence first)") == "65-commit-order-evidence-first"
     assert check_docs.slug("12. Testing and CI/CD") == "12-testing-and-cicd"

@@ -42,7 +42,7 @@ Large uploads are processed one at a time to stay inside 512 MB, so a near-limit
 
 ## What to try
 
-The **Try it** panel on the right fills in a message and attaches the right sample file; check the message and press **Send**. Under each answer, the activity record lists every tool call with its arguments, status and key results. Every result has a link to a full per-row view with filters and a CSV download. Screenshots of each step below, taken from this deployment, are listed in [README.md](README.md#screenshots).
+The **Try it** panel on the right fills in a message and attaches the right sample file; check the message and press **Send**. Under each answer, the activity record lists every tool call with its arguments, status and key results. Every result has a link to a full per-row view with filters and a CSV download. Screenshots of each step below, taken from this deployment, are in [README.md](README.md#the-app-in-three-screenshots) (three shown, the rest listed under [Screenshots](README.md#screenshots)).
 
 ### 1. Single-record classification
 

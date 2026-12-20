@@ -1,22 +1,34 @@
 # Goodware: malware classifier and AI agent
 
-This repository holds a machine-learning model that classifies Windows PE files as malware or goodware from static header features, and a Flask chat application whose AI agent (Claude Sonnet 5.5) runs that model through tools to classify one record, classify a CSV batch, and evaluate a labeled CSV with a conditional follow-on prediction. It is a solo submission for the Quantic "Machine Learning and AI Agent Project" (brief: [docs/project-requirements.pdf](docs/project-requirements.pdf)).
+A machine-learning model that classifies Windows PE (Portable Executable) files as malware or goodware from static header features, and a Flask chat app whose AI agent (Claude Sonnet 5.5) runs that model through tools: classify one record, classify a CSV batch, or evaluate a labeled CSV and then make a prediction only if the accuracy meets a minimum.
 
-| Document | Contents |
-|---|---|
-| [evaluation-and-design.md](evaluation-and-design.md) | Data preparation, CV results for all seven models, selection, hold-out metrics, agent and app design, tool schemas, AI model choice, limitations |
-| [agent-evaluation.md](agent-evaluation.md) | Ten scenarios run against the deployed agent with the real AI model: 10/10 scenarios and 91/91 checks passed |
-| [deployed.md](deployed.md) | Live URL (with the access link), start-up delay, limits, what to try |
-| [docs/evidence/ci-gate.md](docs/evidence/ci-gate.md) | CI runs showing that failing commits were not deployed |
-| [ai-tooling.md](ai-tooling.md) | How AI coding tools were used |
-| [docs/demo-script.md](docs/demo-script.md) | Script and checklist for the narrated video |
-| [samples/README.md](samples/README.md) | Sample records and CSVs |
+**Live app: [https://goodware-agent.onrender.com/?access=IpdTNF28U2K5fza2_-EqG1CMhsv7aSH9u6RxgvCImxU](https://goodware-agent.onrender.com/?access=IpdTNF28U2K5fza2_-EqG1CMhsv7aSH9u6RxgvCImxU)**
+
+The first request can take up to about a minute while the free host wakes up. The access token in the link is shared for grading and is rotated afterwards; no API keys or provider credentials are in the repository.
 
 **Demo video: to be added** (the narrated video is recorded last; its link goes here). <!-- PENDING:video_link -->
 
-Live app: https://goodware-agent.onrender.com (the access link is in [deployed.md](deployed.md#live-url)). Source: [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware) (public). No API keys or provider credentials are in the repository or its history; the shared demo access token in `deployed.md` is published deliberately so that graders can open the app, is bounded by the rate limits and the daily AI-model call cap, and is rotated after grading.
+Solo submission for the Quantic "Machine Learning and AI Agent Project" (brief: [docs/project-requirements.pdf](docs/project-requirements.pdf)). Source: [github.com/seantmalone/quantic-goodware](https://github.com/seantmalone/quantic-goodware) (public).
+
+## The app in three screenshots
+
+![Conditional task: the activity record shows evaluate_labeled at step 1 and predict_record at step 2](docs/screenshots/04b-conditional-met-steps.png)
+
+Evaluate, then predict: accuracy met the 98% minimum, so the agent ran `evaluate_labeled` (step 1) and then `predict_record` (step 2).
+
+![Conditional task withheld: minimum 99% not met, no prediction made](docs/screenshots/05-conditional-withheld.png)
+
+The same task with a 99% minimum: accuracy was 98.20%, so the agent made no prediction, said why, and called only `evaluate_labeled`.
+
+![Batch with invalid rows: 14 malware, 11 goodware, 5 invalid rows with reasons](docs/screenshots/06-invalid-rows.png)
+
+A 30-row batch: 14 predicted malware, 11 goodware, and 5 invalid rows listed with the reason each was rejected.
+
+More screenshots are listed under [Screenshots](#screenshots).
 
 ## Results at a glance
+
+AUC is the area under the ROC curve, computed from the malware-class score; CV is cross-validation.
 
 | | Value |
 |---|---|
@@ -25,6 +37,19 @@ Live app: https://goodware-agent.onrender.com (the access link is in [deployed.m
 | Selected model | XGBoost, CV AUC 0.99720 ± 0.00119, CV accuracy 0.97564 ± 0.01001 (statistically tied with LightGBM; see [selection](evaluation-and-design.md#6-model-selection)) |
 | Hold-out (10,037 rows, scored once) | AUC **0.99742**, accuracy **0.97669**; TN 4177, FP 47, FN 187, TP 5626 |
 | Model version | `goodware-xgboost-2026.12.19-c8f5146d`, threshold 0.5 |
+| Agent evaluation | Ten scenarios run against the deployed agent with the real AI model: 10/10 scenarios and 91/91 checks passed ([agent-evaluation.md](agent-evaluation.md)) |
+
+## Documents
+
+| Document | Contents |
+|---|---|
+| [evaluation-and-design.md](evaluation-and-design.md) | Data preparation, CV results for all seven models, selection, hold-out metrics, agent and app design, tool schemas, AI model choice, limitations |
+| [agent-evaluation.md](agent-evaluation.md) | The ten live agent scenarios: expected and actual outcomes, tool calls, numerical checks |
+| [deployed.md](deployed.md) | Live URL, start-up delay, limits, what to try |
+| [docs/evidence/ci-gate.md](docs/evidence/ci-gate.md) | CI runs showing that failing commits were not deployed |
+| [ai-tooling.md](ai-tooling.md) | How AI coding tools were used |
+| [docs/demo-script.md](docs/demo-script.md) | Script and checklist for the narrated video |
+| [samples/README.md](samples/README.md) | Sample records and CSVs |
 
 ## For graders
 
@@ -57,7 +82,7 @@ Where each requirement of the brief is met. "E&D" is [evaluation-and-design.md](
 | FP/FN explained correctly; scores not called calibrated; no invented explanations | E&D §9.4; system prompt in `src/goodware/agent/prompt.py` | |
 | Activity record of tools called | E&D §9.3 | shown under every answer |
 | Flask app with chat and CSV upload | E&D §10.1; `src/goodware/web/` | [Quick start](#quick-start) |
-| Hosted on a free tier with a public URL; limitations documented | [deployed.md](deployed.md); E&D §13 | live URL and access link in [deployed.md](deployed.md#live-url); [screenshots](#screenshots) |
+| Hosted on a free tier with a public URL; limitations documented | [deployed.md](deployed.md); E&D §13 | live link at the top of this page; [screenshots](#the-app-in-three-screenshots) |
 | No personal API key needed; secrets server-side only | E&D §10.2; [.env.example](.env.example) | |
 | Upload type, schema and size validation; uploaded content is data; agent limited to project tools | E&D §10.2, §10.3 | `tests/test_validation.py`, `tests/test_web_api.py` |
 | Request, upload and tool-call limits; timeouts; session isolation | E&D §9.7, §10.2, §10.3 | `tests/test_agent_loop.py`, `tests/test_web_access.py` |
@@ -78,13 +103,11 @@ cp .env.example .env    # then edit; .env is git-ignored
 make run                # http://127.0.0.1:8000 (Flask debug server, loads .env)
 ```
 
-**With an AI-model key**: set `ANTHROPIC_API_KEY` in `.env`. All three agent tasks then work locally exactly as in production.
+- **With an AI-model key** (`ANTHROPIC_API_KEY` in `.env`): all three agent tasks work locally as in production.
+- **Without a key**: the app starts and shows a banner; chat messages return an "AI model is not configured" error. The model is still reachable through `POST /api/predict`, the result pages and `/health`. Batch and labeled evaluation go through the agent, so they need the key.
+- `make run` sets `FLASK_DEBUG=1`, which skips the production start-up checks. With `APP_ACCESS_TOKEN` empty the access gate is off (allowed only in debug); set it to try the gate locally.
 
-**Without a key**: the app still starts. The page shows a banner, chat messages return a clear "AI model is not configured" error, and the model is still reachable through the direct route `POST /api/predict`, the result pages, and `/health`. Batch and labeled evaluation are reached through the agent, so they need the key.
-
-`make run` sets `FLASK_DEBUG=1`, which skips the production start-up checks. If `APP_ACCESS_TOKEN` is empty the access gate is off (allowed only in debug); set it to try the gate locally.
-
-**Production image locally:**
+### Production image
 
 ```sh
 make docker             # build the image, run it with a 512 MB limit, check /health, the gate and a prediction
@@ -94,7 +117,7 @@ docker run --rm -p 8000:8000 -e APP_ACCESS_TOKEN="$TOKEN" -e SECRET_KEY="$SECRET
 # open http://localhost:8000/?access=$TOKEN
 ```
 
-In production mode the app refuses to start without `APP_ACCESS_TOKEN` and `SECRET_KEY`, and refuses to start if `models/production.joblib` does not match the SHA-256 recorded in `models/production.json`. It is served by `gunicorn -c gunicorn.conf.py wsgi:app` (one worker, 8 threads).
+In production mode the app refuses to start without `APP_ACCESS_TOKEN` and `SECRET_KEY`, or if `models/production.joblib` does not match the SHA-256 recorded in `models/production.json`. It is served by `gunicorn -c gunicorn.conf.py wsgi:app` (one worker, 8 threads).
 
 ### Make targets
 
@@ -128,13 +151,13 @@ make parity      # needs Docker
 git diff reports/ models/   # shows whether the committed results reproduced
 ```
 
-or `make reproduce` for the first four steps in one go. Notes:
+`make reproduce` runs the first four steps in one go.
 
-- `train.py` caches each step under `reports/cv/` (git-ignored) and resumes; a fresh clone runs everything. Measured total for the committed run: 42,119.6 s. Per-step times are in `reports/cv_results.json → wall_clock`.
-- Seeds: 42 for the split, folds, searches and models (43 for the Random Forest extension's sampler). Fits are single-threaded, and repeated fits reproduced their scores exactly on the same machine and library versions. Latency and memory figures depend on the machine.
-- `eval.py` only re-scores the frozen selection in `reports/selection.json`; it never chooses a model. `make eval` on its own therefore scores the committed selection without re-measuring anything.
-- `make reproduce` (and `make train`) re-measures latency and memory on the machine it runs on before selecting. XGBoost and LightGBM are tied on CV AUC and accuracy and are separated only by these production costs (E&D §6.2, §6.4), so on another machine the tie-break could come out differently and `reports/selection.json` could change.
-- Library versions used for training are recorded in `models/production.json → library_versions`.
+- **Caching**: `train.py` caches each step under `reports/cv/` (git-ignored) and resumes; a fresh clone runs everything. The committed run took 42,119.6 s in total; per-step times are in `reports/cv_results.json → wall_clock`.
+- **Seeds**: 42 for the split, folds, searches and models (43 for the Random Forest extension's sampler). Fits are single-threaded, and repeated fits reproduced their scores exactly on the same machine and library versions. Latency and memory figures depend on the machine.
+- **`eval.py` never chooses a model**: it re-scores the frozen selection in `reports/selection.json`, so `make eval` alone re-measures nothing.
+- **The tie-break can differ on another machine**: `make reproduce` (and `make train`) re-measures latency and memory before selecting. XGBoost and LightGBM are tied on CV AUC and accuracy and are separated only by these production costs (E&D §6.2, §6.4), so `reports/selection.json` could change.
+- **Library versions** used for training are in `models/production.json → library_versions`.
 
 ### Dataset
 
@@ -148,18 +171,18 @@ or `make reproduce` for the first four steps in one go. Notes:
 | Citation | Ceschin et al., "The Need for Speed: An Analysis of Brazilian Malware Classifiers", IEEE Security & Privacy, 2018 |
 | Licence | None stated in the dataset repository. The data is downloaded by `make data`, not redistributed here; the files in `samples/` are small extracts of feature records for demonstration. |
 
-`scripts/fetch_data.py` refuses to continue if either checksum differs.
+`scripts/fetch_data.py` stops if either checksum differs.
 
 ## Sample requests
 
 ### In the browser
 
-1. Open the app (locally `http://127.0.0.1:8000`, or the link in [deployed.md](deployed.md)).
+1. Open the app (the link at the top, or `http://127.0.0.1:8000` locally).
 2. In **Try it**, click a preset: it fills in the message and attaches the matching sample file. Press **Send**.
-3. Read the reply, the activity record under it (tool, arguments, status, key results), and open the result link for the full per-row table and CSV download.
+3. Read the reply and the activity record under it (tool, arguments, status, key results). Open the result link for the per-row table and CSV download.
 4. Ask a follow-up, for example "How many false negatives were there, and which rows?".
 
-To type your own record, use **Paste a record**; to use your own data, **Attach CSV** (the 27 input columns; add `Label` for evaluation). Sample files are listed in [samples/README.md](samples/README.md).
+To type your own record, use **Paste a record**. To use your own data, use **Attach CSV** (the 27 input columns; add `Label` for evaluation). Sample files are listed in [samples/README.md](samples/README.md).
 
 ### With curl
 
@@ -238,15 +261,19 @@ make ci         # lint + tests with the coverage floor, as CI does
 .venv/bin/python scripts/render_agent_eval.py   # regenerate the results table in agent-evaluation.md
 ```
 
-The suite covers unit tests (schema, validation, features, metrics, class mapping, artifact, selection rule), integration tests through the Flask test client (`/api/predict`, upload, batch, evaluation, results, access gate, rate limits, an agent request through `/api/chat`), agent tests with a scripted model (dispatch, argument validation, both conditional branches, limits, model and tool failures with no success reported for a failed call), and the brief's required cases (malformed and missing features, missing labels, single-class file, tool failure). Details: E&D §12.
+The suite has unit, integration (Flask test client), agent (scripted model) and required-case tests (malformed and missing features, missing labels, single-class file, tool failure). The full breakdown is in E&D §12.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs **lint → test → docker → deploy → smoke**:
 
-- `lint`: ruff and gitleaks. `test`: `make cov`. `docker`: build the production image, run it with 512 MB, check `/health`, the access gate and one prediction.
-- `deploy` runs only for a push to `main`, and only when `lint`, `test` and `docker` all passed for that commit. It deploys that exact commit through the Render API and waits until `/health` reports it.
-- `smoke` then checks `/health` (commit and model version), that the gate refuses an unauthenticated request, and one authenticated prediction, and writes the outcome to the run summary.
-- Render's auto-deploy is off (`render.yaml`, enforced by `scripts/provision_render.py`), so a commit that fails any check cannot reach the live service.
-- Documentation-only changes do not trigger the workflow.
+| Job | What it does |
+|---|---|
+| `lint` | ruff and gitleaks |
+| `test` | `make cov` |
+| `docker` | Build the production image, run it with 512 MB, check `/health`, the access gate and one prediction |
+| `deploy` | Only on a push to `main`, and only if `lint`, `test` and `docker` passed for that commit. Deploys that exact commit through the Render API and waits until `/health` reports it |
+| `smoke` | Checks `/health` (commit and model version), that the gate refuses an unauthenticated request, and one authenticated prediction; writes the outcome to the run summary |
+
+Render's auto-deploy is off (`render.yaml`, enforced by `scripts/provision_render.py`), so a commit that fails any check cannot reach the live service. Documentation-only changes do not trigger the workflow.
 
 ## Repository layout
 
@@ -272,23 +299,25 @@ Dockerfile, gunicorn.conf.py, wsgi.py, render.yaml, .github/workflows/ci.yml
 
 ## Screenshots
 
-Taken from the deployed app (build `2186e85`) on 2026-12-19, using the **Try it** buttons and the prompts in [docs/demo-script.md](docs/demo-script.md).
+Taken from the deployed app (build `2186e85`) on 2026-12-19, using the **Try it** buttons and the prompts in [docs/demo-script.md](docs/demo-script.md). Three are shown [at the top](#the-app-in-three-screenshots); the rest:
 
-| | |
+| Screenshot | What it shows |
 |---|---|
 | [Access page](docs/screenshots/01-access-page.png) | The bare URL without the token: "Access key required" |
 | [Single prediction](docs/screenshots/02-single-prediction-activity.png) | `predict_record` on `example:malware_example`: reply, prediction card and the activity record (arguments, step, status, key results) |
 | [Batch follow-up](docs/screenshots/03-batch-with-follow-up.png) | After a 200-row batch, "List the first 10 rows predicted malware." answered from the stored result with `get_result` |
 | [Conditional: evaluation](docs/screenshots/04a-conditional-met-evaluation-card.png) | Labeled evaluation card (accuracy 98.20%, AUC, confusion matrix, minimum 98% met) and the prediction that followed |
-| [Conditional: steps](docs/screenshots/04b-conditional-met-steps.png) | Activity record: `evaluate_labeled` at step 1, `predict_record` at step 2 |
-| [Conditional: withheld](docs/screenshots/05-conditional-withheld.png) | Minimum 99% not met: the reply says why no prediction was made, the evaluation card shows the minimum not met, and the open activity record lists only `evaluate_labeled` (no `predict_record`) |
-| [Invalid rows](docs/screenshots/06-invalid-rows.png) | `batch_with_invalid_rows.csv`: 14 malware, 11 goodware, 5 invalid rows listed with reasons |
 | [Result page](docs/screenshots/07-results-page.png) | `/results/<id>` for the batch: counts, filters, per-row table, CSV download |
-
-![Conditional task: step labels in the activity record](docs/screenshots/04b-conditional-met-steps.png)
 
 ## Limitations
 
-In short (full list in E&D §13): the data comes from one collection effort, so performance on other software is unknown; the threshold is the untuned 0.5 and scores are uncalibrated; XGBoost and LightGBM are statistically tied and the choice between them rests on a small latency difference; there is no explanation tool; the free-tier service loses sessions on restart and may need up to about a minute to wake; one worker processes large files one at a time to stay inside 512 MB (measured peak 382.5 MiB with near-limit uploads, [`reports/memory_soak.json`](reports/memory_soak.json)).
+Full list in E&D §13. In short:
+
+- The data comes from one collection effort, so performance on other software is unknown.
+- The threshold is the untuned 0.5, and scores are uncalibrated.
+- XGBoost and LightGBM are statistically tied; the choice between them rests on a small latency difference.
+- There is no explanation tool, so the agent cannot say why a record was classified as it was.
+- The free-tier service loses sessions on restart and may need up to about a minute to wake.
+- One worker processes large files one at a time to stay inside 512 MB (measured peak 382.5 MiB with near-limit uploads, [`reports/memory_soak.json`](reports/memory_soak.json)).
 
 A prediction is a model assessment of static features. It does not establish that software is safe to run.

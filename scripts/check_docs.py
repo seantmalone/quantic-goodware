@@ -20,7 +20,8 @@ Checks:
 5. The live agent-evaluation results: the generated block in agent-evaluation.md equals what
    ``scripts/render_agent_eval.py`` renders from ``reports/agent_eval.json``, and the pass
    figures quoted in the text (scenarios and checks, written ``n/N``) match the JSON.
-6. A tokenized live link (``?access=<token>``) appears only in deployed.md.
+6. A tokenized live link (``?access=<token>``) appears only in README.md and deployed.md, and
+   the links there are identical (one distinct link across both files).
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE_PATH_RE = re.compile(r"`([A-Za-z0-9_.\-/]+/[A-Za-z0-9_.\-/]*)`")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
 E_D, README, DEMO, DEPLOYED = DOCS[1], DOCS[0], DOCS[5], DOCS[3]
+TOKEN_LINK_DOCS = {README, DEPLOYED}
 
 
 def _json(rel: str) -> dict:
@@ -257,9 +259,7 @@ def run(final: bool = False) -> tuple[list[str], list[str]]:
         for marker in MARKER_RE.findall(text):
             pending.append(f"{doc}: placeholder {marker}")
     errors += agent_eval_errors(texts)
-    for doc, text in texts.items():
-        if doc != DEPLOYED and TOKEN_LINK_RE.search(text):
-            errors.append(f"{doc}: contains a tokenized live link; keep it in {DEPLOYED} only")
+    errors += token_link_errors(texts)
     allowed_hits = [(doc, m) for doc, text in texts.items() for m in MARKER_RE.findall(text)]
     for marker in ALLOWED_PENDING:
         where = [doc for doc, m in allowed_hits if m == marker]
@@ -269,6 +269,27 @@ def run(final: bool = False) -> tuple[list[str], list[str]]:
     if final:
         errors += [p for p in pending if not p.endswith(tuple(ALLOWED_PENDING))]
     return errors, pending
+
+
+def token_link_errors(texts: dict[str, str]) -> list[str]:
+    """Tokenized live links appear only in README.md and deployed.md, and are identical."""
+    errors = []
+    found: dict[str, set[str]] = {}
+    for doc, text in texts.items():
+        links = {m.group(0) for m in TOKEN_LINK_RE.finditer(text)}
+        if not links:
+            continue
+        if doc not in TOKEN_LINK_DOCS:
+            where = f"{README} and {DEPLOYED}"
+            errors.append(f"{doc}: contains a tokenized live link; keep it in {where}")
+        else:
+            found[doc] = links
+    for doc in sorted(TOKEN_LINK_DOCS - found.keys()):
+        errors.append(f"{doc}: the tokenized live link is missing")
+    distinct = set().union(*found.values()) if found else set()
+    if len(distinct) > 1:
+        errors.append(f"tokenized live links differ between {sorted(found)}; use one link")
+    return errors
 
 
 def agent_eval_errors(texts: dict[str, str]) -> list[str]:
